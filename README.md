@@ -1,6 +1,6 @@
 # Ambev (ABEV3): valuation por fluxo de caixa descontado
 
-[![CI](https://github.com/LucasAm0rim/dcf-ambev/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasAm0rim/dcf-ambev/actions/workflows/ci.yml)
+[![CI](https://github.com/LucasAm0rim/dcf-da-ambev/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasAm0rim/dcf-da-ambev/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
 ![Streamlit](https://img.shields.io/badge/interface-Streamlit-ff4b4b)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-6e6e73)
