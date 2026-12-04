@@ -22,5 +22,6 @@ SOFTWARE.
 
 ---
 
-The bundled Inter font (static/fonts/) is licensed separately under the
-SIL Open Font License 1.1; see static/fonts/LICENSE-Inter.txt.
+The bundled fonts in static/fonts/ (Inter, Playfair Display and Source Serif 4)
+are licensed separately under the SIL Open Font License 1.1; see the
+LICENSE-*.txt files in that folder.
