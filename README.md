@@ -179,7 +179,7 @@ dcf-ambev/
 ├── PORTFOLIO.md              resumo do projeto para portfólio
 ├── iniciar.bat               atalho para Windows: instala e abre o app (duplo clique)
 ├── docs/img/                 capturas de tela da interface
-├── docs/linkedin/            carrossel, capa e prévia do GitHub (gerados pelo modelo)
+├── docs/linkedin/            carrossel 16:9, banner do perfil e prévia do GitHub (gerados pelo modelo)
 ├── tools/linkedin_assets.py  gerador das peças de divulgação
 ├── .github/workflows/ci.yml  lint, testes e reprodutibilidade do relatório a cada push
 ├── static/fonts/             fonte Inter (licença SIL OFL 1.1), servida localmente
@@ -247,7 +247,7 @@ uv run ruff check .                      # lint
 
 ## Licença
 
-Código sob [licença MIT](LICENSE). A fonte Inter, incluída em `static/fonts/`, segue a SIL Open Font License 1.1.
+Código sob [licença MIT](LICENSE). As fontes incluídas em `static/fonts/` (Inter, Playfair Display e Source Serif 4) seguem a SIL Open Font License 1.1.
 
 ## Autor
 
