@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "company": "Ambev S.A.",
+    "ticker": "ABEV3",
+    "currency_unit": "R$ milhões (exceto valores por ação, em R$)",
+    "base_period": "LTM (últimos doze meses) encerrados no 3º trimestre de 2026",
+    "first_projection_year": 2027,
+    "projection_years": 5,
+    "sources": [
+      {
+        "label": "Relatório anual 2025 (Form 20-F)",
+        "url": "https://www.sec.gov/Archives/edgar/data/1565025/000129281426000640/abevform20f_2025.htm"
+      },
+      {
+        "label": "Resultados do 3º trimestre de 2026 (Form 6-K)",
+        "url": "https://www.sec.gov/Archives/edgar/data/1565025/000129281426005034/abevpr3q26_6k.htm"
+      }
+    ],
+    "data_provenance": "Valores históricos informados pelo autor do projeto a partir das fontes acima. Não foram reconferidos automaticamente por este programa, que roda sem conexão externa."
+  },
+
+  "historical_ltm": {
+    "revenue":        {"value": 89015.7, "unit": "R$ mi", "label": "Receita líquida", "kind": "histórico"},
+    "ebit":           {"value": 23244.0, "unit": "R$ mi", "label": "EBIT", "kind": "histórico"},
+    "d_and_a":        {"value": 6641.6,  "unit": "R$ mi", "label": "Depreciação e amortização", "kind": "histórico"},
+    "capex":          {"value": 4110.0,  "unit": "R$ mi", "label": "CapEx", "kind": "histórico"},
+    "net_cash":       {"value": 19199.4, "unit": "R$ mi", "label": "Caixa líquido (caixa − dívida)", "kind": "histórico"},
+    "diluted_shares": {"value": 15476.3, "unit": "milhões de ações", "label": "Ações diluídas", "kind": "histórico"}
+  },
+
+  "market": {
+    "share_price": {"value": 15.90, "unit": "R$/ação", "label": "Cotação de referência", "kind": "mercado"},
+    "price_date": "2026-12-02"
+  },
+
+  "assumptions": {
+    "revenue_growth": {
+      "value": 0.05, "label": "Crescimento anual da receita", "kind": "premissa",
+      "justification": "Premissa de julgamento. Aproxima crescimento nominal (inflação + volume/mix). Não é calculada a partir dos demonstrativos."
+    },
+    "ebit_margin": {
+      "value": 0.261, "label": "Margem EBIT", "kind": "derivada",
+      "justification": "Derivada do LTM: EBIT / Receita = 23.244,0 / 89.015,7 = 26,11%. Mantida constante na projeção."
+    },
+    "tax_rate": {
+      "value": 0.205, "label": "Alíquota de imposto sobre o EBIT", "kind": "premissa",
+      "justification": "Premissa de alíquota efetiva. Não é calculável com os dados fornecidos (exigiria IR/CS e lucro antes dos impostos). A alíquota nominal de IR + CSLL no Brasil é 34%; a efetiva tende a ser menor por JCP, incentivos fiscais e mix de países, mas o patamar de 20,5% deve ser confirmado no 20-F."
+    },
+    "da_to_revenue": {
+      "value": 0.075, "label": "D&A / Receita", "kind": "derivada",
+      "justification": "Derivada do LTM: 6.641,6 / 89.015,7 = 7,46%, arredondada para 7,5%."
+    },
+    "capex_to_revenue": {
+      "value": 0.046, "label": "CapEx / Receita", "kind": "derivada",
+      "justification": "Derivada do LTM: 4.110,0 / 89.015,7 = 4,62%, arredondada para 4,6%."
+    },
+    "nwc_to_incremental_revenue": {
+      "value": 0.02, "label": "Investimento em capital de giro / receita incremental", "kind": "premissa",
+      "justification": "Premissa simplificadora. O capital de giro operacional histórico não foi fornecido. Fabricantes de bebidas com poder de negociação costumam financiar parte do giro com fornecedores; o perfil da Ambev deve ser confirmado nos demonstrativos."
+    },
+    "wacc": {
+      "value": 0.154, "label": "WACC (nominal, R$)", "kind": "premissa",
+      "justification": "Premissa. Não há no projeto os componentes (taxa livre de risco, beta, prêmio de risco, custo da dívida, estrutura de capital) para calculá-lo."
+    },
+    "terminal_growth": {
+      "value": 0.05, "label": "Crescimento perpétuo (g)", "kind": "premissa",
+      "justification": "Premissa de longo prazo, nominal em R$ (inflação de longo prazo + crescimento real modesto). Deve ser menor que o WACC e compatível com o crescimento da economia."
+    }
+  },
+
+  "scenarios": {
+    "description": "Os cenários aplicam variações (em pontos percentuais) sobre as premissas base escolhidas na interface. Premissas não listadas ficam iguais à base.",
+    "deltas": {
+      "Pessimista": {
+        "revenue_growth": -0.02,
+        "ebit_margin": -0.02,
+        "wacc": 0.01,
+        "terminal_growth": -0.005
+      },
+      "Base": {},
+      "Otimista": {
+        "revenue_growth": 0.02,
+        "ebit_margin": 0.02,
+        "wacc": -0.01,
+        "terminal_growth": 0.005
+      }
+    }
+  },
+
+  "sensitivity": {
+    "wacc_step": 0.01,
+    "wacc_steps_each_side": 2,
+    "g_step": 0.005,
+    "g_steps_each_side": 2,
+    "operating_grid": {
+      "description": "Segunda grade: crescimento da receita (linhas) × margem EBIT (colunas).",
+      "growth_step": 0.01,
+      "growth_steps_each_side": 2,
+      "margin_step": 0.01,
+      "margin_steps_each_side": 2
+    },
+    "tornado_shocks": {
+      "description": "Choque simétrico (±) aplicado a uma premissa por vez, demais constantes. Escalas diferentes refletem a incerteza típica de cada premissa.",
+      "wacc": 0.01,
+      "terminal_growth": 0.005,
+      "ebit_margin": 0.01,
+      "revenue_growth": 0.01,
+      "tax_rate": 0.02,
+      "capex_to_revenue": 0.005,
+      "da_to_revenue": 0.005,
+      "nwc_to_incremental_revenue": 0.05
+    }
+  },
+
+  "alerts": {
+    "terminal_value_share_warning": 0.75,
+    "min_wacc_g_spread": 0.03
+  }
+}

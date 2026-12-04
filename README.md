@@ -1,0 +1,254 @@
+# Ambev (ABEV3): valuation por fluxo de caixa descontado
+
+[![CI](https://github.com/SEU-USUARIO/dcf-ambev/actions/workflows/ci.yml/badge.svg)](https://github.com/SEU-USUARIO/dcf-ambev/actions/workflows/ci.yml)
+![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
+![Streamlit](https://img.shields.io/badge/interface-Streamlit-ff4b4b)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-6e6e73)
+
+Modelo de valuation fundamentalista da **Ambev S.A. (ABEV3)** por **fluxo de caixa livre para a firma (FCFF)**, com app interativo, relatório executivo gerado pelo próprio modelo e testes das fórmulas financeiras.
+
+**Em resumo**
+
+- **Resultado:** valor justo de **R$ 14,92** por ação, contra cotação de R$ 15,90 (02/12/2026). Nos cenários, de R$ 11,72 a R$ 19,43.
+- **Leitura:** o preço atual se justifica com um WACC de 14,70%, só 0,7 p.p. abaixo do adotado. O modelo não encontra diferença robusta entre valor e preço.
+- **Destaques técnicos:**
+  - cálculo isolado da interface e coberto por 41 testes;
+  - todas as premissas editáveis e justificadas;
+  - análise de sensibilidade, tornado e faixa de valor;
+  - fragilidades do modelo expostas em vez de escondidas.
+
+> **Aviso.** Estudo acadêmico e de portfólio. Os resultados dependem das premissas e **não constituem recomendação de compra, venda ou manutenção** de valores mobiliários, nem relatório de análise nos termos da Resolução CVM 20/2021.
+
+![Visão geral do modelo: valor justo, indicadores e faixa de valor por ação](docs/img/01-visao-geral.png)
+
+**Rodar localmente:** `uv sync` e depois `uv run streamlit run app.py`. No Windows, basta dar dois cliques em `iniciar.bat`. Detalhes na [seção 8](#8-como-executar).
+
+<details>
+<summary>Mais telas: cenários e sensibilidade · projeções</summary>
+
+![Cenários, tornado e grades de sensibilidade](docs/img/02-cenarios-sensibilidade.png)
+
+![Demonstrativo projetado e ponte até o valor por ação](docs/img/03-projecoes.png)
+
+</details>
+
+---
+
+## 1. Objetivo
+
+Estimar o valor intrínseco por ação da Ambev a partir da sua capacidade de gerar caixa operacional e comparar o resultado com a cotação de referência (R$ 15,90 em 02/12/2026), de forma que:
+
+- **cada número seja rastreável**: dado histórico, índice derivado do histórico ou premissa de julgamento;
+- **cada premissa possa ser alterada** e o efeito, observado imediatamente;
+- **as fragilidades do resultado fiquem visíveis**, sem ser escondidas para produzir um número "bonito".
+
+O produto final não é um preço-alvo, mas um **intervalo de valor condicionado a premissas explícitas**, acompanhado da leitura do que o preço de mercado embute.
+
+## 2. Resultado do caso base
+
+*Premissas iniciais de `data/inputs.json`. O relatório completo, gerado pelo modelo, está em [reports/relatorio_executivo.md](reports/relatorio_executivo.md).*
+
+| Indicador | Valor |
+|---|---:|
+| Valor justo estimado por ação | R$ 14,92 |
+| Cotação de referência (02/12/2026) | R$ 15,90 |
+| Potencial | −6,2% |
+| Enterprise Value | R$ 211,7 bi |
+| Equity Value | R$ 230,9 bi |
+| VP do valor terminal / EV | 62,4% |
+| EV / EBITDA LTM implícito | 7,1x |
+| WACC implícito na cotação | 14,70% (vs. 15,4% adotado) |
+| Faixa dos cenários (pessimista → otimista) | R$ 11,72 → R$ 19,43 |
+| Caso base com CapEx = D&A no ano terminal | R$ 13,87 (−12,8%) |
+
+**Leitura:** o caso base fica abaixo da cotação, mas a diferença é menor que a variação produzida por mudanças plausíveis nas premissas. O preço atual é reproduzido com um WACC apenas 0,7 p.p. menor. Assim, o modelo **não identifica uma discrepância robusta** entre valor estimado e preço. A principal fragilidade conceitual é o reinvestimento terminal (D&A > CapEx), discutida na seção 6.
+
+## 3. Metodologia
+
+### 3.1 Por que FCFF
+
+O FCFF é o caixa gerado pelas operações depois de impostos e reinvestimentos e antes de qualquer pagamento a credores ou acionistas. Por pertencer a todos os financiadores, ele é descontado pelo **WACC**, e o resultado (Enterprise Value) é ajustado pela posição financeira líquida para chegar ao valor do acionista. Para uma empresa com caixa líquido positivo e estrutura de capital estável, como sugere a base de dados, essa abordagem é mais direta que o FCFE.
+
+### 3.2 Fórmulas
+
+Todas estão implementadas em funções separadas em [dcf.py](dcf.py) e exibidas na interface.
+
+| Etapa | Fórmula |
+|---|---|
+| Receita | Receitaₜ = Receitaₜ₋₁ × (1 + crescimento) |
+| EBIT | EBITₜ = Receitaₜ × margem EBIT |
+| NOPAT | NOPATₜ = EBITₜ × (1 − alíquota) |
+| D&A, CapEx | Receitaₜ × (D&A/receita), Receitaₜ × (CapEx/receita) |
+| Capital de giro | ΔCGₜ = (Receitaₜ − Receitaₜ₋₁) × (ΔCG / receita incremental) |
+| **FCFF** | **FCFFₜ = EBITₜ × (1 − t) + D&Aₜ − CapExₜ − ΔCGₜ** |
+| Fator de desconto | 1 / (1 + WACC)ᵗ, fim de período, t = 1…5 |
+| Valor terminal (Gordon) | VT₂₀₃₁ = FCFF₂₀₃₁ × (1 + g) / (WACC − g) |
+| Enterprise Value | Σ VP(FCFFₜ) + VT × fator₂₀₃₁ |
+| Equity Value | EV + caixa líquido |
+| Valor por ação | Equity / ações diluídas |
+| Potencial | Valor por ação / cotação − 1 |
+
+**Condição WACC > g.** O valor terminal é a soma da série geométrica Σₖ FCFF_N (1+g)ᵏ/(1+WACC)ᵏ, de razão q = (1+g)/(1+WACC). Ela converge apenas se q < 1, isto é, **WACC > g**. O modelo rejeita combinações que violem a condição, e a interface explica o motivo.
+
+### 3.3 Análises complementares
+
+- **Cenários.** Pessimista e otimista aplicam variações sobre a base atual (inclusive a editada pelo usuário):
+
+  | Premissa | Pessimista | Otimista |
+  |---|---:|---:|
+  | Crescimento da receita | −2,0 p.p. | +2,0 p.p. |
+  | Margem EBIT | −2,0 p.p. | +2,0 p.p. |
+  | WACC | +1,0 p.p. | −1,0 p.p. |
+  | Crescimento perpétuo (g) | −0,5 p.p. | +0,5 p.p. |
+
+  Alíquota, D&A, CapEx e capital de giro não mudam entre cenários. Os deltas ficam em `data/inputs.json`.
+- **Sensibilidade WACC × g.** Grade 5 × 5 (WACC ± 2 p.p., g ± 1 p.p.), colorida em relação à cotação.
+- **Sensibilidade crescimento × margem EBIT.** Grade 5 × 5 (± 2 p.p. em cada eixo), para separar o risco operacional do risco de custo de capital.
+- **Tornado.** Choque simétrico em uma premissa por vez (WACC ± 1 p.p., g ± 0,5 p.p., margem ± 1 p.p. etc.), ordenado pelo impacto no valor por ação. No caso base, o WACC sozinho move o valor em R$ 2,65, mais que o dobro de qualquer premissa operacional. Como a margem EBIT é fixa, elevar D&A/receita equivale a supor EBITDA maior, e por isso o valor sobe.
+- **Faixa de valor ("football field").** Resume os intervalos de todas as análises num só gráfico, contra a cotação e o caso base.
+- **WACC implícito.** Obtido por bisseção: a taxa que iguala o valor justo à cotação, mantidas as premissas operacionais. É uma forma de ler o preço "ao contrário".
+- **Normalização do CapEx terminal (opcional).** Iguala CapEx à D&A apenas no fluxo que alimenta a perpetuidade.
+- **Diagnósticos automáticos.** Alertas para VT/EV acima de 75%, spread WACC − g abaixo de 3 p.p., D&A > CapEx na perpetuidade, g acima do crescimento explícito e FCFF terminal não positivo.
+
+## 4. Dados e fontes
+
+Valores em R$ milhões (exceto por ação), base **LTM encerrado no 3º trimestre de 2026**.
+
+| Dado | Valor | Tipo |
+|---|---:|---|
+| Receita líquida | 89.015,7 | Histórico |
+| EBIT | 23.244,0 | Histórico |
+| Depreciação e amortização | 6.641,6 | Histórico |
+| CapEx | 4.110,0 | Histórico |
+| Caixa líquido | 19.199,4 | Histórico |
+| Ações diluídas (milhões) | 15.476,3 | Histórico |
+| Cotação de referência (02/12/2026) | R$ 15,90 | Mercado |
+
+**Fontes:**
+- Ambev S.A., *Annual Report 2025 (Form 20-F)*, SEC: <https://www.sec.gov/Archives/edgar/data/1565025/000129281426000640/abevform20f_2025.htm>
+- Ambev S.A., *3Q26 Results (Form 6-K)*, SEC: <https://www.sec.gov/Archives/edgar/data/1565025/000129281426005034/abevpr3q26_6k.htm>
+
+**Proveniência:** os valores foram compilados pelo autor a partir dessas fontes e registrados em `data/inputs.json`. O programa roda off-line e **não os reconfere automaticamente**. Nenhum dado ausente foi estimado ou preenchido; itens não fornecidos (impostos do LTM, capital de giro histórico, participações de não controladores etc.) aparecem como "n/d" ou como limitação.
+
+## 5. Premissas e justificativas
+
+| Premissa | Valor inicial | Classificação | Justificativa |
+|---|---:|---|---|
+| Crescimento da receita | 5,0% a.a. | **Premissa de julgamento** | Crescimento nominal em R$ (inflação + volume/mix). Não é calculado a partir dos demonstrativos fornecidos. |
+| Margem EBIT | 26,1% | Derivada do LTM | 23.244,0 / 89.015,7 = 26,11%, mantida constante. |
+| Alíquota sobre o EBIT | 20,5% | **Premissa de julgamento** | Alíquota efetiva. Não calculável com os dados fornecidos (faltam IR/CS e LAIR). A nominal de IR + CSLL é 34%; JCP, incentivos e mix de países tendem a reduzi-la, mas o patamar precisa ser confirmado no 20-F. |
+| D&A / receita | 7,5% | Derivada do LTM | 6.641,6 / 89.015,7 = 7,46%. |
+| CapEx / receita | 4,6% | Derivada do LTM | 4.110,0 / 89.015,7 = 4,62%. |
+| ΔCG / receita incremental | 2,0% | **Premissa de julgamento** | Simplificação. O capital de giro histórico não foi fornecido. |
+| WACC | 15,4% | **Premissa de julgamento** | Nominal em R$. Os componentes (Rf, beta, prêmio de risco, Kd, estrutura) não fazem parte do projeto. |
+| Crescimento perpétuo (g) | 5,0% | **Premissa de julgamento** | Nominal em R$: inflação de longo prazo + crescimento real modesto. |
+
+### Premissas que exigem validação antes de qualquer uso
+
+1. **WACC.** É a premissa de maior impacto: ±1 p.p. move o valor justo de R$ 13,72 a R$ 16,37. Exige decomposição por CAPM e custo da dívida.
+2. **Alíquota de 20,5%.** Confrontar com a alíquota efetiva histórica e separar benefícios recorrentes de não recorrentes.
+3. **D&A > CapEx.** Verificar se o CapEx do LTM é representativo (média plurianual) e se a D&A inclui amortização de direito de uso (IFRS 16). Nesse caso, o CapEx comparável deveria incluir novos arrendamentos.
+4. **Capital de giro.** Calcular o ciclo de caixa (prazos de recebimento, estoque e pagamento).
+5. **Ponte EV → Equity.** Incluir não controladores, coligadas, arrendamentos e benefícios pós-emprego e confirmar a definição de "caixa líquido".
+6. **Coerência nominal.** Crescimento, g e WACC devem embutir a mesma inflação de longo prazo.
+
+## 6. Limitações metodológicas
+
+- **Capital de giro simplificado.** ΔCG como percentual da receita incremental não captura prazos médios, sazonalidade ou mudanças no ciclo de caixa. Se a receita cair, o modelo libera capital de giro na mesma proporção.
+- **Índices constantes.** Margem, D&A, CapEx e crescimento são fixos por cinco anos, sem rampa de convergência para a perpetuidade.
+- **Reinvestimento terminal inconsistente no caso base.** Com D&A (7,5%) > CapEx (4,6%) e g = 5%, a perpetuidade pressupõe imobilizado líquido encolhendo indefinidamente enquanto a receita cresce. A normalização CapEx = D&A reduz o valor em cerca de R$ 1,05/ação. Uma abordagem mais rigorosa amarraria o reinvestimento a g via ROIC (g = taxa de reinvestimento × ROIC).
+- **Peso do valor terminal.** Cerca de 62% do EV vem da perpetuidade, de modo que o resultado é mais sensível a WACC e g do que às projeções explícitas.
+- **WACC exógeno e constante**, sem decomposição nem variação ao longo do tempo.
+- **Multimoeda.** A operação em diversos países é tratada como receita em R$ nominal, sem câmbio ou inflação por região.
+- **Ponte EV → Equity incompleta.** Considera somente o caixa líquido.
+- **Impostos.** A alíquota é aplicada sobre o EBIT. JCP, incentivos e prejuízos fiscais não são modelados.
+- **Datas.** O LTM termina no 3T26, a cotação é de 02/12/2026, 2027 é projetado como "um ano" após o LTM (na prática, ~1,25 ano) e descontado como um ano inteiro (convenção de fim de período). O 4T26 não é modelado separadamente.
+- **Sem comparáveis.** Múltiplos de pares não fazem parte da base de dados, então o múltiplo implícito (7,1x EV/EBITDA) não é comparado a pares.
+
+## 7. Arquitetura
+
+```
+dcf-ambev/
+├── app.py                    interface Streamlit (sem fórmulas financeiras)
+├── dcf.py                    motor de cálculo puro: só biblioteca padrão, sem I/O de rede
+├── report.py                 relatório executivo gerado a partir do modelo
+├── data/inputs.json          dados históricos, premissas, cenários e alertas
+├── reports/relatorio_executivo.md   relatório do caso base (gerado)
+├── tests/test_dcf.py         testes das fórmulas e invariantes
+├── tests/test_report.py      relatório = modelo, formatação, aviso legal
+├── PORTFOLIO.md              resumo do projeto para portfólio
+├── iniciar.bat               atalho para Windows: instala e abre o app (duplo clique)
+├── docs/img/                 capturas de tela da interface
+├── docs/linkedin/            carrossel, capa e prévia do GitHub (gerados pelo modelo)
+├── tools/linkedin_assets.py  gerador das peças de divulgação
+├── .github/workflows/ci.yml  lint, testes e reprodutibilidade do relatório a cada push
+├── static/fonts/             fonte Inter (licença SIL OFL 1.1), servida localmente
+└── .streamlit/config.toml    tema visual e fonte
+```
+
+### Interface
+
+Linguagem visual sóbria, inspirada no design da Apple: a tipografia conduz a leitura, as superfícies são brancas sobre fundo cinza-claro e há um único azul de destaque.
+
+- **Abertura**: o valor justo em tipografia grande e uma frase com a diferença para a cotação e a faixa dos cenários.
+- **Faixa de números**: Enterprise Value, Equity Value, WACC, peso do valor terminal, WACC implícito no preço e cotação.
+- **Faixa de valor**: o intervalo de cada análise contra a cotação e o caso base.
+- **Gráficos**: receita, fluxo de caixa livre, cascata do EBIT ao caixa, ponte do caixa ao valor, cenários e tornado.
+- **Tabelas**: coluna histórica separada das estimativas; sensibilidades com escala azul (acima da cotação) e vermelha (abaixo).
+- **Premissas** com vírgula decimal, justificativa no ícone **?** e botão para restaurar os valores iniciais.
+- **Alertas** discretos e bloqueio, com a explicação matemática, quando WACC ≤ g.
+- **Downloads**: projeções em CSV e relatório em Markdown.
+- Layout responsivo, sem rolagem horizontal no celular, e fonte servida localmente (funciona off-line).
+
+Princípios:
+- **Separação total entre cálculo e interface.** `dcf.py` não importa Streamlit nem pandas. A interface e o relatório apenas consomem suas funções.
+- **Fonte única de dados.** Toda premissa inicial, classificação e justificativa fica em `data/inputs.json`.
+- **Relatório sem números digitados à mão.** `report.py` monta o texto a partir dos resultados, então a conclusão sempre corresponde ao modelo.
+- **Off-line.** Nenhuma API paga ou conexão externa é necessária para executar o modelo.
+
+## 8. Como executar
+
+Requer [uv](https://docs.astral.sh/uv/). O Python 3.13 é instalado pelo próprio uv.
+
+**Windows, sem terminal:** dê dois cliques em `iniciar.bat`. Ele instala as dependências na primeira vez e abre o modelo em <http://localhost:8501>. Para encerrar, feche a janela preta.
+
+**Terminal:**
+
+```bash
+uv sync                                  # ambiente e dependências
+uv run streamlit run app.py              # interface em http://localhost:8501
+uv run pytest                            # testes
+uv run python report.py                  # regenera reports/relatorio_executivo.md
+uv run python report.py --normalize-terminal-capex --out reports/relatorio_normalizado.md
+uv run ruff check .                      # lint
+```
+
+> Em rede corporativa com inspeção TLS (`invalid peer certificate: UnknownIssuer`), use `uv sync --system-certs`.
+
+## 9. Testes
+
+`tests/test_dcf.py` e `tests/test_report.py` (41 testes no total) cobrem:
+- **fórmulas elementares**: NOPAT, FCFF, ΔCG (inclusive liberação), fator de desconto, Gordon e potencial;
+- **um caso de dois anos calculado à mão**, documentado no próprio teste para ser refeito em planilha;
+- **validações**: WACC ≤ g, alíquota fora de [0, 1), índices negativos e base inválida;
+- **invariantes**:
+  - se o crescimento explícito é igual a g, o EV equivale a uma única perpetuidade FCFF₁ / (WACC − g) para qualquer horizonte, o que testa a coerência entre projeção e valor terminal;
+  - o EV cai com o WACC e sobe com g;
+  - a ponte EV → Equity fecha;
+- **cenários, sensibilidade (inclusive a grade genérica por qualquer par de premissas), tornado, WACC implícito e normalização do CapEx terminal**;
+- **dados da Ambev**: o JSON carrega com as premissas especificadas, e as premissas "derivadas" batem com o LTM.
+- **relatório**: todo número do texto coincide com o modelo, há o aviso de não recomendação e a formatação segue o padrão pt-BR.
+
+## 10. Referências metodológicas
+
+- Damodaran, A. *Investment Valuation*, 3ª ed. Wiley, 2012. Capítulos sobre FCFF, valor terminal e taxa de reinvestimento.
+- Koller, T.; Goedhart, M.; Wessels, D. (McKinsey & Company). *Valuation: Measuring and Managing the Value of Companies*, 7ª ed. Wiley, 2020.
+- Assaf Neto, A. *Valuation: Métricas de Valor e Avaliação de Empresas*. Atlas.
+
+## Licença
+
+Código sob [licença MIT](LICENSE). A fonte Inter, incluída em `static/fonts/`, segue a SIL Open Font License 1.1.
+
+## Autor
+
+**Lucas Amorim** · [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL) · [GitHub](https://github.com/SEU-USUARIO)
