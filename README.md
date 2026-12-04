@@ -1,6 +1,6 @@
 # Ambev (ABEV3): valuation por fluxo de caixa descontado
 
-[![CI](https://github.com/SEU-USUARIO/dcf-ambev/actions/workflows/ci.yml/badge.svg)](https://github.com/SEU-USUARIO/dcf-ambev/actions/workflows/ci.yml)
+[![CI](https://github.com/LucasAm0rim/dcf-ambev/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasAm0rim/dcf-ambev/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab)
 ![Streamlit](https://img.shields.io/badge/interface-Streamlit-ff4b4b)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-6e6e73)
@@ -247,8 +247,8 @@ uv run ruff check .                      # lint
 
 ## Licença
 
-Código sob [licença MIT](LICENSE). As fontes incluídas em `static/fonts/` (Inter, Playfair Display e Source Serif 4) seguem a SIL Open Font License 1.1.
+Código sob [licença MIT](LICENSE). As fontes incluídas em `static/fonts/` (Inter, Playfair Display, Source Serif 4 e Pinyon Script) seguem a SIL Open Font License 1.1.
 
 ## Autor
 
-**Lucas Amorim** · [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL) · [GitHub](https://github.com/SEU-USUARIO)
+**Lucas Amorim** · [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL) · [GitHub](https://github.com/LucasAm0rim)

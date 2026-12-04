@@ -36,14 +36,16 @@ from report import brl, num, pct, pp  # noqa: E402
 
 OUT = ROOT / "docs" / "linkedin"
 AUTHOR = "Lucas Amorim"
-REPO = "github.com/SEU-USUARIO/dcf-ambev"
+REPO = "github.com/LucasAm0rim/dcf-ambev"
 FONTS = ROOT / "static" / "fonts"
 
 PAPER, INK, INK_2, MUTED = "#ebe4d6", "#1b1915", "#4a453c", "#7d766a"
 RED, SAGE, CHAR = "#8e2b22", "#5f6e57", "#2a2825"
 # Tons das faixas de gravura (inspirados em cédulas, desenhados por código).
-STRIPS = [("#e7b3b9", "#b34f62"), ("#e4ddc6", "#6d6656"), ("#cfe0da", "#3f7d74"),
-          ("#e6d2a8", "#8a6a2c"), ("#e9bcc4", "#a2405a")]  # fmt: skip
+STRIPS = [("#e7b3b9", "#b34f62"), ("#d9e3cc", "#4f6b3f"), ("#cfdde3", "#4d6f80"),
+          ("#e6d2a8", "#8a6a2c"), ("#e9bcc4", "#a2405a"), ("#cfe0da", "#3f7d74")]  # fmt: skip
+BANKNOTE_GREEN = "#4f6b3f"
+APP_BG, APP_GREEN = "#0c0d0e", "#3ddc84"
 
 
 def _font(name: str) -> str:
@@ -61,6 +63,8 @@ NOISE = (
 CSS = f"""
 @font-face {{ font-family: Playfair; src: url('{_font("playfair-display-latin-wght-normal.woff2")}'); font-weight: 400 900; }}
 @font-face {{ font-family: SourceSerif; src: url('{_font("source-serif-4-latin-wght-normal.woff2")}'); font-weight: 200 900; }}
+@font-face {{ font-family: Inter; src: url('{_font("inter-latin-wght-normal.woff2")}'); font-weight: 100 900; }}
+@font-face {{ font-family: Signature; src: url('{_font("pinyon-script-latin-400-normal.woff2")}'); }}
 @font-face {{ font-family: SourceSerif; font-style: italic; src: url('{_font("source-serif-4-latin-wght-italic.woff2")}'); font-weight: 200 900; }}
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
 body {{ font-family: SourceSerif, Georgia, serif; color: {INK}; -webkit-font-smoothing: antialiased;
@@ -116,6 +120,10 @@ h2 {{ font-family: Playfair; font-weight: 900; font-size: 112px; line-height: 1.
 .body b {{ color: {INK}; }}
 .halftone {{ background-image: radial-gradient(circle, {INK} 1.4px, transparent 1.9px); background-size: 7px 7px; }}
 .hatch {{ background: repeating-linear-gradient(-45deg, {INK} 0 2px, transparent 2px 7px); }}
+.cut {{ position: absolute; box-shadow: 0 22px 34px -16px rgba(45,32,12,.55), 0 2px 4px rgba(45,32,12,.18); }}
+.tape {{ position: absolute; width: 130px; height: 34px; background: rgba(236,228,205,.78);
+    box-shadow: 0 1px 2px rgba(0,0,0,.12); z-index: 5; }}
+.sig {{ font-family: Signature; color: {INK}; line-height: 1; white-space: nowrap; }}
 .quote {{ font-family: Playfair; font-weight: 700; font-style: italic; font-size: 46px; line-height: 1.15; }}
 """
 
@@ -157,6 +165,130 @@ def guilloche(w: int, h: int, bg: str, ink: str, seed: int) -> str:
         f"<g fill='none' stroke='{ink}' stroke-width='.9' opacity='.62'>{''.join(paths)}</g>"
         f"<g fill='none' stroke='{ink}' stroke-width='.8' opacity='.55'>{rosette}</g></svg>"
     )
+
+
+def ornament(
+    w: int, h: int, ink: str = BANKNOTE_GREEN, paper: str = "#e9e6d2", mirror: bool = False
+) -> str:
+    """Cantoneira de gravura: moldura hachurada, haste em S, folhas de acanto e duas volutas."""
+    band, side = h * 0.2, w * 0.12
+    uid = f"{w}x{h}{int(mirror)}"
+    cx1, cy1, r1 = w * 0.34, h * 0.6, h * 0.3
+    cx2, cy2, r2 = w * 0.72, h * 0.44, h * 0.15
+
+    def spiral(
+        x0: float, y0: float, r0: float, turns: float, k: float, phase: float, sign: int = 1
+    ) -> str:
+        pts = []
+        for i in range(int(turns * 120) + 1):
+            t = i / 120 * 2 * math.pi
+            rr = r0 * math.exp(-0.2 * t) * k
+            pts.append(
+                f"{x0 + rr * math.cos(sign * t + phase):.1f},{y0 + rr * math.sin(sign * t + phase):.1f}"
+            )
+        return "<polyline points='" + " ".join(pts) + "'/>"
+
+    coils = "".join(spiral(cx1, cy1, r1, 2.3, 1 - j * 0.09, math.pi * 0.95) for j in range(5))
+    coils += "".join(spiral(cx2, cy2, r2, 2.0, 1 - j * 0.13, -math.pi * 0.1, -1) for j in range(4))
+    stem = "".join(
+        f"<path d='M{cx1 - r1 * 0.98:.1f},{cy1 + o * 0.6:.1f} C{cx1 - r1 * 1.1:.1f},{h * 0.08 + o:.1f} "
+        f"{cx2 - r2 * 2.2:.1f},{h * 0.06 + o:.1f} {cx2 - r2 * 0.9:.1f},{cy2 - r2 * 0.2 + o * 0.5:.1f}'/>"
+        for o in range(0, 25, 5)
+    )
+    leaves = ""
+    for lx, ly, ang, ln in [(w * .46, h * .2, -18, h * .32), (w * .58, h * .2, 22, h * .26),
+                            (w * .2, h * .3, -60, h * .24), (w * .5, h * .78, 160, h * .2)]:  # fmt: skip
+        veins = "".join(
+            f"<path d='M{ln * 0.1:.0f},0 Q{ln * 0.5:.0f},{-ln * 0.2 * q:.0f} {ln * 0.95:.0f},0'/>"
+            for q in (1, 0.6, 0.2, -0.2, -0.6, -1)
+        )
+        leaves += (
+            f"<g transform='translate({lx:.0f},{ly:.0f}) rotate({ang})'>"
+            f"<path d='M0,0 C{ln * 0.35:.0f},{-ln * 0.28:.0f} {ln * 0.8:.0f},{-ln * 0.22:.0f} {ln:.0f},0 "
+            f"C{ln * 0.8:.0f},{ln * 0.22:.0f} {ln * 0.35:.0f},{ln * 0.28:.0f} 0,0 Z' fill='{paper}'/>{veins}</g>"
+        )
+    tf = f" transform='translate({w},0) scale(-1,1)'" if mirror else ""
+    return (
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' viewBox='0 0 {w} {h}'>"
+        f"<defs><pattern id='xh{uid}' width='5' height='5' patternUnits='userSpaceOnUse'>"
+        f"<path d='M0,0 L5,5 M5,0 L0,5' stroke='{ink}' stroke-width='.7'/></pattern>"
+        f"<pattern id='lh{uid}' width='4' height='4' patternUnits='userSpaceOnUse'>"
+        f"<path d='M0,4 L4,0' stroke='{ink}' stroke-width='.45'/></pattern></defs><g{tf}>"
+        f"<rect x='{side:.0f}' y='{band:.0f}' width='{w * 0.78:.0f}' height='{h * 0.8:.0f}' fill='url(#lh{uid})' opacity='.55'/>"
+        f"<path d='M0,0 H{w * 0.9:.0f} L{w:.0f},{band * 0.5:.0f} L{w * 0.9:.0f},{band:.0f} H{side:.0f} V{h:.0f} H0 Z' "
+        f"fill='url(#xh{uid})' stroke='{ink}' stroke-width='2'/>"
+        f"<rect x='{side * 0.35:.0f}' y='{band * 0.35:.0f}' width='{w * 0.84:.0f}' height='{h * 0.9:.0f}' fill='none' stroke='{ink}' stroke-width='1.2'/>"
+        f"<g fill='none' stroke='{paper}' stroke-width='9' stroke-linecap='round'>{stem}{coils}</g>"
+        f"<g fill='none' stroke='{ink}' stroke-width='2' stroke-linecap='round'>{stem}{coils}</g>"
+        f"<g fill='none' stroke='{ink}' stroke-width='1.6' stroke-linecap='round'>{leaves}</g>"
+        f"</g></svg>"
+    )
+
+
+def app_card(d: report.ReportData, w: int = 440, h: int = 290) -> str:
+    """Cartão escuro estilo app de investimentos. A curva é real: valor justo × crescimento perpétuo."""
+    a, b, r = d.assumptions, d.inputs.base, d.base
+    gs = [x / 1000 for x in range(20, 71, 2)]  # g de 2,0% a 7,0%
+    vals = [
+        dcf.run_dcf(b, dcf.Assumptions(**{**a.__dict__, "terminal_growth": g})).fair_value_per_share
+        for g in gs
+    ]
+    lo_v, hi_v = min(vals), max(vals)
+    pw, ph, px, py = w - 48, 92, 24, h - 128
+    pts = [
+        (px + i / (len(vals) - 1) * pw, py + ph - (v - lo_v) / (hi_v - lo_v) * ph)
+        for i, v in enumerate(vals)
+    ]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    area = f"{px},{py + ph} " + line + f" {px + pw},{py + ph}"
+    down = r.upside < 0
+    diff = r.fair_value_per_share - r.share_price
+    arrow, col = ("▼", "#ff6b5f") if down else ("▲", APP_GREEN)
+    return f"""<div style="width:{w}px;height:{h}px;background:{APP_BG};border-radius:22px;padding:22px 24px;
+        font-family:Inter,sans-serif;color:#f2f2f2;position:relative;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;font-size:17px;color:#9a9a9f">
+        <span>Valuation · ABEV3</span><span style="color:{APP_GREEN};background:rgba(61,220,132,.12);padding:2px 10px;border-radius:8px;font-size:14px">DCF</span></div>
+      <div style="font-size:42px;font-weight:600;letter-spacing:-.02em;margin-top:6px">{brl(r.fair_value_per_share)}</div>
+      <div style="font-size:15px;color:{col};margin-top:2px">{arrow} {brl(abs(diff))} ({pct(abs(r.upside))}) vs. cotação</div>
+      <svg width="{w}" height="{h}" style="position:absolute;left:0;top:0">
+        <defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{APP_GREEN}" stop-opacity=".28"/>
+          <stop offset="1" stop-color="{APP_GREEN}" stop-opacity="0"/></linearGradient></defs>
+        <polygon points="{area}" fill="url(#gf)"/>
+        <polyline points="{line}" fill="none" stroke="{APP_GREEN}" stroke-width="3" stroke-linejoin="round"/>
+        <text x="{px}" y="{h - 14}" font-family="Inter" font-size="13" fill="#77777c">g 2,0%</text>
+        <text x="{w / 2:.0f}" y="{h - 14}" text-anchor="middle" font-family="Inter" font-size="13" fill="#77777c">valor justo × crescimento perpétuo</text>
+        <text x="{px + pw}" y="{h - 14}" text-anchor="end" font-family="Inter" font-size="13" fill="#77777c">g 7,0%</text>
+      </svg></div>"""
+
+
+def sheet_card(d: report.ReportData, w: int = 400) -> str:
+    """Recorte de planilha com as projeções reais (o app exporta este CSV)."""
+    rows = [("Receita", "revenue"), ("EBIT", "ebit"), ("FCFF", "fcff")]
+    ps = d.base.projections[:3]
+    cell = "border-right:1px solid #d9d9d9;border-bottom:1px solid #d9d9d9;padding:6px 10px;"
+    head = "background:#f0f0f0;color:#666;font-size:13px;text-align:center;"
+    grid = (
+        f"<tr><td style='{cell}{head}width:28px'></td>"
+        + "".join(f"<td style='{cell}{head}'>{c}</td>" for c in "ABCD")
+        + "</tr>"
+        + f"<tr><td style='{cell}{head}'>1</td><td style='{cell}color:#666'>R$ bi</td>"
+        + "".join(f"<td style='{cell}font-weight:600;text-align:right'>{p.year}E</td>" for p in ps)
+        + "</tr>"
+    )
+    for i, (lbl, attr) in enumerate(rows, start=2):
+        tds = ""
+        for j, p in enumerate(ps):
+            sel = "box-shadow:inset 0 0 0 2px #1f7a45;" if (attr == "fcff" and j == 0) else ""
+            tds += f"<td style='{cell}{sel}text-align:right'>{num(getattr(p, attr) / 1000, 1)}</td>"
+        grid += f"<tr><td style='{cell}{head}'>{i}</td><td style='{cell}'>{lbl}</td>{tds}</tr>"
+    return f"""<div style="width:{w}px;background:#fff;font-family:Inter,sans-serif;font-size:15px;color:#222">
+      <div style="background:#f6f6f6;border-bottom:1px solid #d9d9d9;padding:7px 12px;font-size:13px;color:#555">
+        abev3_dcf_projecoes.csv</div>
+      <table style="border-collapse:collapse;width:100%">{grid}</table></div>"""
+
+
+def signature(size: int = 64, rotate: float = -4, color: str = INK) -> str:
+    return f"<div class='sig' style='font-size:{size}px;color:{color};transform:rotate({rotate}deg);transform-origin:left'>{AUTHOR}</div>"
 
 
 def strips(w: int, h_each: int, n: int, seed: int = 7) -> str:
@@ -278,20 +410,26 @@ def slides(d: report.ReportData) -> list[str]:
       {bars}<polyline points='{line}' fill='none' stroke='{INK}' stroke-width='7' stroke-linejoin='round' filter='url(#ink)'/>
       <line x1='0' y1='{top_ + ch}' x2='{cw}' y2='{top_ + ch}' stroke='{INK}' stroke-width='2'/></svg>"""
 
-    cover_right = f"""<div style="position:relative;width:640px">
-      {strips(640, 138, 5, seed=3)}
-      <div style="position:absolute;left:-60px;right:0;top:236px;background:{PAPER};padding:22px 40px 24px;
-           border-top:3px solid {INK};border-bottom:1px solid {INK};box-shadow:0 10px 0 -6px {INK}">
+    cover_right = f"""<div style="position:relative;width:740px;height:800px;flex-shrink:0">
+      <div class="cut" style="left:150px;top:10px;width:560px;transform:rotate(1.6deg)">{strips(560, 108, 5, seed=1)}</div>
+      <div style="position:absolute;left:92px;top:-30px;z-index:2;transform:rotate(-3deg)">{ornament(250, 163)}</div>
+      <div class="cut" style="left:70px;top:200px;width:620px;background:{PAPER};padding:20px 36px 22px;z-index:3;
+           border-top:3px solid {INK};border-bottom:1px solid {INK};transform:rotate(-1.8deg)">
         <div class="lbl">Valor justo por ação</div>
-        <div class="num" style="font-size:140px;margin-top:6px">{brl(fv)}</div>
-        <div class="deck" style="font-size:27px;margin-top:20px"><b style="color:{RED}">{pct(abs(r.upside))} {"abaixo" if down else "acima"}</b> da cotação de {brl(price)}</div>
-      </div></div>"""
+        <div class="num" style="font-size:132px;margin-top:6px">{brl(fv)}</div>
+        <div class="deck" style="font-size:26px;margin-top:16px"><b style="color:{RED}">{pct(abs(r.upside))} {"abaixo" if down else "acima"}</b> da cotação de {brl(price)}</div>
+      </div>
+      <div class="tape" style="left:600px;top:186px;transform:rotate(18deg)"></div>
+      <div class="cut" style="left:0;top:496px;z-index:4;transform:rotate(-4deg);border-radius:22px">{app_card(d, 400, 270)}</div>
+      <div class="cut" style="left:425px;top:470px;z-index:5;transform:rotate(3.5deg)">{sheet_card(d, 310)}</div>
+      <div class="tape" style="left:540px;top:452px;transform:rotate(-8deg);z-index:6"></div>
+    </div>"""
 
     return [
         # 1. capa
         f"""<section class="page slide">{mast(f"Cotação de {date}")}
           <div class="redbar"></div>
-          <div style="display:flex;gap:90px;margin-top:62px;align-items:flex-start">
+          <div style="display:flex;gap:40px;margin-top:62px;align-items:flex-start">
             <div style="flex:1">
               <div class="kicker">Estudo de valuation</div>
               <h1 style="margin-top:22px">Quanto vale<br>a Ambev?</h1>
@@ -303,6 +441,7 @@ def slides(d: report.ReportData) -> list[str]:
                 <div class="vrule"></div>
                 <div><div class="lbl">WACC no preço</div><div class="num" style="font-size:44px;margin-top:8px">{pct(bw, 2) if bw else "n/d"}</div></div>
               </div>
+              <div style="margin-top:44px">{signature(72)}</div>
             </div>{cover_right}
           </div>{foot(1, n)}</section>""",
         # 2. método
@@ -409,6 +548,7 @@ def slides(d: report.ReportData) -> list[str]:
           </div>{foot(6, n)}</section>""",
         # 7. conclusão
         f"""<section class="page slide">{mast("Conclusão")}
+          <div style="position:absolute;right:96px;top:450px;transform:rotate(3deg)">{ornament(140, 91, mirror=True)}</div>
           <div style="display:grid;grid-template-columns:1fr 600px;gap:90px;margin-top:50px">
             <div><h2>Um intervalo, não um preço-alvo.</h2>
               <div class="deck" style="margin-top:26px">O modelo <b>não encontra diferença robusta</b> entre valor e
@@ -419,6 +559,7 @@ def slides(d: report.ReportData) -> list[str]:
               <div>Fórmulas isoladas, <b>{_count_tests()} testes</b> automatizados</div>
               <div>Relatório gerado pelo próprio modelo</div>
               <div style="font-style:italic;color:{RED};font-weight:600">{REPO}</div>
+              <div style="margin-top:6px">{signature(58)}</div>
             </div>
           </div>
           <div style="position:absolute;left:0;right:0;bottom:0;height:520px">
@@ -440,7 +581,10 @@ def banner() -> str:
         <div class="kicker" style="margin-top:22px">Valuation · Modelagem financeira · Python</div>
         <div style="font-family:Playfair;font-weight:900;font-size:60px;line-height:1;margin-top:14px;white-space:nowrap">Números que se sustentam<br>em premissas.</div>
         <div style="margin-top:18px;font-style:italic;font-size:22px;color:{INK_2}">Estudo em destaque: Ambev (ABEV3) por fluxo de caixa descontado</div>
-      </div></section>"""
+      </div>
+      <div style="position:absolute;right:60px;bottom:26px">{signature(52, -3)}</div>
+      <div style="position:absolute;right:44px;top:168px;transform:rotate(4deg)">{ornament(132, 86, mirror=True)}</div>
+      </section>"""
 
 
 def social_preview(d: report.ReportData) -> str:

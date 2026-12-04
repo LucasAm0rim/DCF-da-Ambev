@@ -22,6 +22,6 @@ SOFTWARE.
 
 ---
 
-The bundled fonts in static/fonts/ (Inter, Playfair Display and Source Serif 4)
-are licensed separately under the SIL Open Font License 1.1; see the
+The bundled fonts in static/fonts/ (Inter, Playfair Display, Source Serif 4
+and Pinyon Script) are licensed separately under the SIL Open Font License 1.1; see the
 LICENSE-*.txt files in that folder.
