@@ -1,0 +1,24 @@
+[server]
+# Serve a fonte Inter a partir de static/ (funciona off-line).
+enableStaticServing = true
+
+[theme]
+base = "light"
+primaryColor = "#0071e3"
+backgroundColor = "#f5f5f7"
+secondaryBackgroundColor = "#e8e8ed"
+textColor = "#1d1d1f"
+font = "Inter, sans-serif"
+headingFont = "Inter, sans-serif"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/inter-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
