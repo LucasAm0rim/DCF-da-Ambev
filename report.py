@@ -1,0 +1,491 @@
+"""Relatório executivo gerado a partir do modelo.
+
+Todo número citado no texto vem de dcf.py. Nada é digitado à mão, de modo que
+o relatório nunca diverge do modelo. Uso:
+
+    uv run python report.py            # escreve reports/relatorio_executivo.md
+    uv run python report.py --normalize-terminal-capex
+
+Também é importado por app.py para a aba "Relatório executivo".
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+
+import dcf
+
+# --------------------------------------------------------------------------- #
+# Formatação pt-BR
+# --------------------------------------------------------------------------- #
+
+MINUS = "−"  # sinal de menos tipográfico
+
+
+def num(x: float, decimals: int = 1) -> str:
+    """1234567.8 -> '1.234.567,8'; negativos com sinal de menos tipográfico."""
+    s = f"{abs(x):,.{decimals}f}".replace(",", "§").replace(".", ",").replace("§", ".")
+    return MINUS + s if x < 0 and float(s.replace(".", "").replace(",", ".")) != 0 else s
+
+
+def brl(x: float, decimals: int = 2) -> str:
+    return f"R$ {num(x, decimals)}"
+
+
+def mi(x: float) -> str:
+    return f"R$ {num(x, 1)} mi"
+
+
+def bi(x: float) -> str:
+    return f"R$ {num(x / 1000, 1)} bi"
+
+
+def pct(x: float, decimals: int = 1, signed: bool = False) -> str:
+    s = num(x * 100, decimals) + "%"
+    return "+" + s if signed and x > 0 else s
+
+
+def pp(x: float, decimals: int = 1) -> str:
+    """Variação em pontos percentuais com sinal."""
+    s = num(abs(x) * 100, decimals) + " p.p."
+    return ("+" if x > 0 else MINUS if x < 0 else "±") + s
+
+
+def mult(x: float) -> str:
+    return num(x, 1) + "x"
+
+
+def br_date(iso: str) -> str:
+    if len(iso) == 10 and iso[4] == "-":
+        y, mo, da = iso.split("-")
+        return f"{da}/{mo}/{y}"
+    return iso
+
+
+ASSUMPTION_LABELS = {
+    "revenue_growth": "Crescimento da receita",
+    "ebit_margin": "Margem EBIT",
+    "tax_rate": "Alíquota de imposto",
+    "da_to_revenue": "D&A / receita",
+    "capex_to_revenue": "CapEx / receita",
+    "nwc_to_incremental_revenue": "ΔCG / receita incremental",
+    "wacc": "WACC",
+    "terminal_growth": "Crescimento perpétuo (g)",
+}
+
+
+def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
+    """Premissas que dependem de validação externa (não estão nos dados fornecidos)."""
+    return [
+        (
+            f"WACC de {pct(a.wacc)}",
+            "Premissa sem decomposição no projeto. Exige taxa livre de risco (NTN-B/DI longo), "
+            "beta (alavancado/desalavancado), prêmio de risco de mercado e país, custo da dívida "
+            "e estrutura-alvo de capital. É a premissa de maior impacto no valor.",
+        ),
+        (
+            f"Alíquota de {pct(a.tax_rate)}",
+            "Não derivável dos dados fornecidos. Deve ser confrontada com a alíquota efetiva "
+            "histórica (IR/CS ÷ LAIR) no 20-F, separando benefícios recorrentes (JCP, "
+            "subvenções) de não recorrentes. A alíquota nominal de IR + CSLL no Brasil é 34%.",
+        ),
+        (
+            f"D&A/receita ({pct(a.da_to_revenue)}) vs. CapEx/receita ({pct(a.capex_to_revenue)})",
+            "No LTM a D&A supera o CapEx. Isso pode refletir um período de investimento baixo, "
+            "mas é insustentável na perpetuidade com crescimento positivo. Validar a média de "
+            "CapEx de vários anos e a composição da D&A (inclui amortização de direito de uso, "
+            "IFRS 16? Nesse caso, o CapEx comparável deveria incluir novos arrendamentos).",
+        ),
+        (
+            f"Capital de giro ({pct(a.nwc_to_incremental_revenue)} da receita incremental)",
+            "Premissa simplificadora. O capital de giro operacional histórico (contas a "
+            "receber, estoques, fornecedores) não foi fornecido. Se os demonstrativos "
+            "confirmarem capital de giro operacional negativo, a premissa seria conservadora.",
+        ),
+        (
+            "Ponte EV → Equity",
+            "Somente o caixa líquido foi considerado. Participações de não controladores, "
+            "investimentos em coligadas, passivos de arrendamento e benefícios pós-emprego não "
+            "foram fornecidos e não foram ajustados. Confirmar a definição de caixa líquido.",
+        ),
+        (
+            f"Crescimento de {pct(a.revenue_growth)} a.a. e g de {pct(a.terminal_growth)}",
+            "Premissas nominais em R$. A Ambev opera em vários países e moedas; o modelo trata "
+            "toda a receita como R$ nominal. Validar contra o histórico de crescimento e a "
+            "inflação de longo prazo implícita no WACC (coerência nominal × real).",
+        ),
+        (
+            "Datas e convenção temporal",
+            "A base é o LTM até o 3T26; a cotação é de 02/12/2026. O modelo projeta 2027 a "
+            "partir do LTM (intervalo real de cerca de 1,25 ano), desconta fluxos como se "
+            "ocorressem no fim de cada ano (t = 1..5) e não modela o 4T26 separadamente.",
+        ),
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# Cálculo consolidado
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class ReportData:
+    inputs: dcf.ModelInputs
+    assumptions: dcf.Assumptions
+    normalize: bool
+    base: dcf.ValuationResult
+    alt: dcf.ValuationResult  # o mesmo caso com a opção de normalização invertida
+    scenarios: dict[str, dcf.ValuationResult]
+    wacc_grid: list[float]
+    g_grid: list[float]
+    sensitivity: list[list[float | None]]
+    breakeven_wacc: float | None
+    diagnostics: list[dcf.Diagnostic]
+    growth_grid: list[float]
+    margin_grid: list[float]
+    op_sensitivity: list[list[float | None]]  # linhas = crescimento, colunas = margem
+    tornado: list[dcf.TornadoBar]
+
+    def value_range(self) -> list[tuple[str, float, float]]:
+        """Faixas de valor por ação para o gráfico 'football field'."""
+
+        def span(grid: list[list[float | None]]) -> tuple[float, float]:
+            vals = [v for row in grid for v in row if v is not None]
+            return min(vals), max(vals)
+
+        sc = [s.fair_value_per_share for s in self.scenarios.values()]
+        rows = [
+            ("WACC × g", *span(self.sensitivity)),
+            ("Crescimento × margem", *span(self.op_sensitivity)),
+            ("Cenários", min(sc), max(sc)),
+        ]
+        pair = sorted((self.base.fair_value_per_share, self.alt.fair_value_per_share))
+        if abs(pair[1] - pair[0]) > 1e-9:
+            rows.append(("CapEx terminal", pair[0], pair[1]))
+        return rows
+
+
+def compute(
+    inputs: dcf.ModelInputs,
+    assumptions: dcf.Assumptions | None = None,
+    normalize: bool = False,
+) -> ReportData:
+    a = assumptions or inputs.assumptions
+    fy, n, b = inputs.first_year, inputs.years, inputs.base
+    s = inputs.sensitivity
+    wacc_grid = dcf.centered_grid(a.wacc, s["wacc_step"], int(s["wacc_steps_each_side"]))
+    g_grid = dcf.centered_grid(a.terminal_growth, s["g_step"], int(s["g_steps_each_side"]))
+    result = dcf.run_dcf(b, a, fy, n, normalize)
+    og = s["operating_grid"]
+    growth_grid = dcf.centered_grid(
+        a.revenue_growth, og["growth_step"], int(og["growth_steps_each_side"])
+    )
+    margin_grid = dcf.centered_grid(
+        a.ebit_margin, og["margin_step"], int(og["margin_steps_each_side"])
+    )
+    shocks = {k: v for k, v in s["tornado_shocks"].items() if k != "description"}
+    return ReportData(
+        inputs=inputs,
+        assumptions=a,
+        normalize=normalize,
+        base=result,
+        alt=dcf.run_dcf(b, a, fy, n, not normalize),
+        scenarios=dcf.run_scenarios(b, a, inputs.scenario_deltas, fy, n, normalize),
+        wacc_grid=wacc_grid,
+        g_grid=g_grid,
+        sensitivity=dcf.sensitivity_table(b, a, wacc_grid, g_grid, fy, n, normalize),
+        breakeven_wacc=dcf.breakeven_wacc(b, a, fy, n, normalize),
+        diagnostics=dcf.diagnostics(
+            result,
+            inputs.alerts["terminal_value_share_warning"],
+            inputs.alerts["min_wacc_g_spread"],
+        ),
+        growth_grid=growth_grid,
+        margin_grid=margin_grid,
+        op_sensitivity=dcf.sensitivity_grid(
+            b, a, "ebit_margin", margin_grid, "revenue_growth", growth_grid, fy, n, normalize
+        ),
+        tornado=dcf.tornado(b, a, shocks, fy, n, normalize),
+    )
+
+
+def scenario_assumption_rows(d: ReportData) -> list[tuple[str, list[str], bool]]:
+    """(premissa, valor em cada cenário, se muda entre cenários)."""
+    rows = []
+    for key, label in ASSUMPTION_LABELS.items():
+        values, changes = [], False
+        for name, res in d.scenarios.items():
+            delta = d.inputs.scenario_deltas.get(name, {}).get(key)
+            cell = pct(getattr(res.assumptions, key))
+            if delta:
+                cell += f" ({pp(delta)})"
+                changes = True
+            values.append(cell)
+        rows.append((label, values, changes))
+    return rows
+
+
+# --------------------------------------------------------------------------- #
+# Conclusão (texto condicionado aos números, sem juízo de compra/venda)
+# --------------------------------------------------------------------------- #
+
+
+def conclusion_paragraphs(d: ReportData) -> list[str]:
+    r, a = d.base, d.assumptions
+    price = r.share_price
+    names = list(d.scenarios)
+    values = [s.fair_value_per_share for s in d.scenarios.values()]
+    lo, hi = min(values), max(values)
+    valid = [v for row in d.sensitivity for v in row if v is not None]
+    s_lo, s_hi = min(valid), max(valid)
+    out = []
+
+    direction = "abaixo" if r.upside < 0 else "acima"
+    out.append(
+        f"**Leitura central.** Com as premissas base, o DCF estima {brl(r.fair_value_per_share)} "
+        f"por ação, {pct(abs(r.upside))} {direction} da cotação de referência de {brl(price)}. "
+        f"O EV implícito equivale a {mult(r.implied_ev_ebitda_ltm)} o EBITDA LTM "
+        f"(EBIT + D&A) e {mult(r.implied_ev_ebit_ltm)} o EBIT LTM."
+    )
+
+    inside = lo <= price <= hi
+    if inside and abs(r.upside) < 0.15:
+        range_txt = (
+            "A cotação atual está dentro dessa faixa, e a diferença entre valor estimado e preço "
+            "é menor que a variação produzida por mudanças plausíveis nas premissas; portanto, "
+            "não é robusta a elas."
+        )
+    elif inside:
+        range_txt = (
+            "A cotação está dentro da faixa, mas o desvio em relação ao caso base é relevante e "
+            "merece investigação das premissas que o produzem."
+        )
+    else:
+        range_txt = (
+            "A cotação está fora da faixa dos cenários: antes de qualquer interpretação, as "
+            "premissas que produzem esse desvio devem ser revisadas."
+        )
+    out.append(
+        f"**Faixa de valor.** Os cenários vão de {brl(lo)} ({names[0]}) a {brl(hi)} "
+        f"({names[-1]}), e a grade de sensibilidade WACC × g, de {brl(s_lo)} a {brl(s_hi)}. "
+        + range_txt
+    )
+
+    if d.breakeven_wacc is not None:
+        gap = d.breakeven_wacc - a.wacc
+        out.append(
+            f"**O que o preço embute.** Mantidas as premissas operacionais, a cotação de "
+            f"{brl(price)} é reproduzida com WACC de {pct(d.breakeven_wacc, 2)} "
+            f"({pp(gap, 2)} em relação aos {pct(a.wacc)} adotados). Diferenças dessa ordem "
+            "estão dentro da imprecisão usual de estimação do custo de capital (beta, prêmio de "
+            "risco, taxa livre de risco), o que torna a validação do WACC prioritária."
+        )
+
+    if a.da_to_revenue <= a.capex_to_revenue:
+        tv_txt = "O reinvestimento terminal é ao menos igual à depreciação, coerente com g > 0."
+    elif d.normalize:
+        tv_txt = (
+            f"Como D&A/receita ({pct(a.da_to_revenue)}) supera CapEx/receita "
+            f"({pct(a.capex_to_revenue)}), este caso iguala o CapEx à D&A no ano terminal. "
+            f"Sem esse ajuste, o valor seria {brl(d.alt.fair_value_per_share)} "
+            f"({pct(d.alt.upside, signed=True)} vs. cotação), mas pressuporia reinvestimento "
+            "abaixo da depreciação para sempre."
+        )
+    else:
+        tv_txt = (
+            f"Como D&A/receita ({pct(a.da_to_revenue)}) supera CapEx/receita "
+            f"({pct(a.capex_to_revenue)}), o FCFF terminal pressupõe reinvestimento abaixo da "
+            "depreciação para sempre. Igualando CapEx à D&A no ano terminal, o valor passa a "
+            f"{brl(d.alt.fair_value_per_share)} ({pct(d.alt.upside, signed=True)} vs. cotação). "
+            "Essa é a principal fragilidade conceitual do caso base."
+        )
+    out.append(
+        f"**Qualidade do valor terminal.** A perpetuidade responde por "
+        f"{pct(r.terminal_value_share)} do EV. " + tv_txt
+    )
+
+    out.append(
+        "**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma "
+        "discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal "
+        "do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza "
+        "supera a própria diferença calculada. O resultado deve ser lido como um intervalo "
+        "condicionado às premissas, não como preço-alvo."
+    )
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Markdown
+# --------------------------------------------------------------------------- #
+
+
+def _table(header: list[str], rows: list[list[str]]) -> str:
+    aligns = [":---", *["---:"] * (len(header) - 1)]
+    lines = ["| " + " | ".join(header) + " |", "| " + " | ".join(aligns) + " |"]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+PROJECTION_LINES = [
+    ("Receita líquida", "revenue"),
+    ("EBIT", "ebit"),
+    ("(−) Impostos sobre EBIT", "taxes"),
+    ("NOPAT", "nopat"),
+    ("(+) D&A", "d_and_a"),
+    ("(−) CapEx", "capex"),
+    ("(−) Δ Capital de giro", "delta_nwc"),
+    ("FCFF", "fcff"),
+    ("Fator de desconto", "discount_factor"),
+    ("VP do FCFF", "pv_fcff"),
+]
+
+
+def build_markdown(d: ReportData) -> str:
+    m, r, a, b = d.inputs.raw["meta"], d.base, d.assumptions, d.inputs.base
+    first, last = r.projections[0].year, r.projections[-1].year
+    out: list[str] = []
+    out.append(f"# {m['company']} ({m['ticker']}) — Valuation por DCF (FCFF)")
+    out.append(
+        f"*Relatório executivo gerado automaticamente pelo modelo · cotação de referência em "
+        f"{br_date(b.price_date)} · valores em R$ milhões, exceto por ação.*"
+    )
+    out.append(
+        "> **Aviso.** Estudo acadêmico e de portfólio. Não constitui recomendação de compra, "
+        "venda ou manutenção de valores mobiliários, nem relatório de análise nos termos da "
+        "Resolução CVM 20/2021."
+    )
+    if d.normalize:
+        out.append("> Caso calculado **com** normalização CapEx = D&A no ano terminal.")
+
+    out.append("## 1. Resumo")
+    out.append(
+        _table(
+            ["Indicador", "Valor"],
+            [
+                ["Valor justo estimado por ação", brl(r.fair_value_per_share)],
+                ["Cotação de referência", brl(r.share_price)],
+                ["Potencial (upside/downside)", pct(r.upside, signed=True)],
+                ["Enterprise Value", mi(r.enterprise_value)],
+                ["(+) Caixa líquido", mi(r.net_cash)],
+                ["Equity Value", mi(r.equity_value)],
+                ["WACC / g", f"{pct(a.wacc)} / {pct(a.terminal_growth)}"],
+                ["VP do valor terminal / EV", pct(r.terminal_value_share)],
+                ["EV / EBITDA LTM implícito", mult(r.implied_ev_ebitda_ltm)],
+                [
+                    "WACC implícito na cotação",
+                    pct(d.breakeven_wacc, 2) if d.breakeven_wacc else "n/d",
+                ],
+            ],
+        )
+    )
+
+    out.append("## 2. Projeções (estimativas)")
+    rows = []
+    for label, attr in PROJECTION_LINES:
+        dec = 4 if attr == "discount_factor" else 1
+        bold = attr in {"fcff", "pv_fcff"}
+        cells = [num(getattr(p, attr), dec) for p in r.projections]
+        rows.append([f"**{label}**" if bold else label, *cells])
+    out.append(_table(["R$ mi", *[f"{p.year}E" for p in r.projections]], rows))
+    out.append(
+        f"Valor terminal (Gordon) = FCFF {last} × (1 + g) / (WACC − g) = "
+        f"{num(r.terminal_fcff_base)} × {num(1 + a.terminal_growth, 3)} / "
+        f"{num(a.wacc - a.terminal_growth, 3)} = **{mi(r.terminal_value)}**, "
+        f"com VP de {mi(r.pv_terminal_value)}. Σ VP dos FCFF {first}–{last}: "
+        f"{mi(r.sum_pv_fcff)}."
+    )
+
+    out.append("## 3. Cenários")
+    out.append(d.inputs.raw["scenarios"]["description"])
+    res = list(d.scenarios.values())
+    srows = [
+        [f"**{label}**" if changes else label, *vals]
+        for label, vals, changes in scenario_assumption_rows(d)
+    ]
+    srows.append(["**Valor justo por ação**", *[brl(s.fair_value_per_share) for s in res]])
+    srows.append(["**Potencial vs. cotação**", *[pct(s.upside, signed=True) for s in res]])
+    srows.append(["VT / EV", *[pct(s.terminal_value_share) for s in res]])
+    out.append(_table(["Premissa", *d.scenarios], srows))
+
+    out.append("## 4. Sensibilidade — valor justo por ação (R$)")
+    out.append("Linhas: crescimento perpétuo (g). Colunas: WACC. Demais premissas constantes.")
+    sens_rows = []
+    for g, row in zip(d.g_grid, d.sensitivity, strict=True):
+        cells = []
+        for w, v in zip(d.wacc_grid, row, strict=True):
+            txt = "n/a" if v is None else num(v, 2)
+            if abs(w - a.wacc) < 1e-9 and abs(g - a.terminal_growth) < 1e-9:
+                txt = f"**{txt}**"
+            cells.append(txt)
+        sens_rows.append([f"g = {pct(g)}", *cells])
+    out.append(_table(["", *[f"WACC {pct(w)}" for w in d.wacc_grid]], sens_rows))
+
+    out.append("### Crescimento da receita × margem EBIT (R$ por ação)")
+    out.append("Linhas: crescimento anual da receita. Colunas: margem EBIT. WACC e g constantes.")
+    op_rows = []
+    for gr, row in zip(d.growth_grid, d.op_sensitivity, strict=True):
+        cells = []
+        for mg, v in zip(d.margin_grid, row, strict=True):
+            txt = "n/a" if v is None else num(v, 2)
+            if abs(mg - a.ebit_margin) < 1e-9 and abs(gr - a.revenue_growth) < 1e-9:
+                txt = f"**{txt}**"
+            cells.append(txt)
+        op_rows.append([f"Cresc. {pct(gr)}", *cells])
+    out.append(_table(["", *[f"Margem {pct(m)}" for m in d.margin_grid]], op_rows))
+
+    out.append("### Impacto isolado de cada premissa (tornado)")
+    t_rows = []
+    for bar in d.tornado:
+        lo = "n/a" if bar.low is None else brl(bar.low)
+        hi = "n/a" if bar.high is None else brl(bar.high)
+        t_rows.append(
+            [
+                ASSUMPTION_LABELS[bar.field],
+                f"±{num(bar.shock * 100, 1)} p.p.",
+                lo,
+                hi,
+                brl(bar.spread),
+            ]
+        )
+    out.append(
+        _table(
+            ["Premissa", "Choque", "Premissa − choque", "Premissa + choque", "Amplitude"], t_rows
+        )
+    )
+
+    out.append("## 5. Diagnósticos do modelo")
+    if d.diagnostics:
+        out += [f"- **{x.title}.** {x.message}" for x in d.diagnostics]
+    else:
+        out.append("- Nenhum alerta disparado com as premissas atuais.")
+
+    out.append("## 6. Premissas que exigem validação")
+    out += [f"- **{t}.** {txt}" for t, txt in validation_items(a)]
+
+    out.append("## 7. Conclusão")
+    out += conclusion_paragraphs(d)
+
+    out.append("## Fontes")
+    out += [f"- {s['label']}: <{s['url']}>" for s in m["sources"]]
+    out.append(f"- {m['data_provenance']}")
+    return "\n\n".join(out) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Gera o relatório executivo do DCF.")
+    parser.add_argument("--normalize-terminal-capex", action="store_true")
+    parser.add_argument(
+        "--out", default=str(Path(__file__).parent / "reports" / "relatorio_executivo.md")
+    )
+    args = parser.parse_args()
+    data = compute(dcf.load_inputs(), normalize=args.normalize_terminal_capex)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_markdown(data), encoding="utf-8")
+    print(f"Relatorio escrito em {out}")
+
+
+if __name__ == "__main__":
+    main()
