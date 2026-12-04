@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/LucasAm0rim/dcf-ambev"
+Repository = "https://github.com/LucasAm0rim/dcf-da-ambev"
 
 [dependency-groups]
 dev = [

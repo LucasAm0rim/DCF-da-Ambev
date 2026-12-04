@@ -36,7 +36,7 @@ from report import brl, num, pct, pp  # noqa: E402
 
 OUT = ROOT / "docs" / "linkedin"
 AUTHOR = "Lucas Amorim"
-REPO = "github.com/LucasAm0rim/dcf-ambev"
+REPO = "github.com/LucasAm0rim/dcf-da-ambev"
 FONTS = ROOT / "static" / "fonts"
 
 PAPER, INK, INK_2, MUTED = "#ebe4d6", "#1b1915", "#4a453c", "#7d766a"
