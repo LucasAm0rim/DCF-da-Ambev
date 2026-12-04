@@ -1,0 +1,21 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Ferramentas
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Roteiro pessoal de publicação (não vai para o repositório)
+docs/PUBLICACAO.md

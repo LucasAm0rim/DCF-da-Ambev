@@ -1,0 +1,46 @@
+[project]
+name = "dcf-ambev"
+version = "0.1.0"
+description = "Valuation fundamentalista da Ambev (ABEV3) por Fluxo de Caixa Descontado (FCFF), com interface Streamlit."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Lucas Amorim" }]
+keywords = ["valuation", "dcf", "fcff", "equity-research", "ambev", "streamlit"]
+requires-python = ">=3.13"
+dependencies = [
+    "pandas>=2.2",
+    "plotly>=5.24",
+    "streamlit>=1.40",
+]
+
+[project.urls]
+Repository = "https://github.com/SEU-USUARIO/dcf-ambev"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Aplicação, não biblioteca: nada a empacotar.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF"]
+# Permitir caracteres acentuados em textos em português.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# Interface: strings LaTeX e HTML ficam menos legíveis quando quebradas.
+"app.py" = ["E501"]
+"tools/*.py" = ["E501"]
