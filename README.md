@@ -11,8 +11,10 @@ Modelo de valuation fundamentalista da **Ambev S.A. (ABEV3)** por **fluxo de cai
 
 - **Resultado:** valor justo de **R$ 14,92** por ação, contra cotação de R$ 15,90 (02/12/2026). Nos cenários, de R$ 11,72 a R$ 19,43.
 - **Leitura:** o preço atual se justifica com um WACC de 14,70%, só 0,7 p.p. abaixo do adotado. O modelo não encontra diferença robusta entre valor e preço.
+- **Robustez:** trocando convenções do método, o valor vai de R$ 11,46 a R$ 15,93. Três dos quatro testes ficam abaixo da cotação.
+- **Dados conferidos:** receita, EBIT, D&A, CapEx e alíquota do LTM são refeitos nos testes a partir dos releases da companhia.
 - **Destaques técnicos:**
-  - cálculo isolado da interface e coberto por 41 testes;
+  - cálculo isolado da interface e coberto por 63 testes;
   - todas as premissas editáveis e justificadas;
   - análise de sensibilidade, tornado e faixa de valor;
   - fragilidades do modelo expostas em vez de escondidas.
@@ -63,6 +65,28 @@ O produto final não é um preço-alvo, mas um **intervalo de valor condicionado
 
 **Leitura:** o caso base fica abaixo da cotação, mas a diferença é menor que a variação produzida por mudanças plausíveis nas premissas. O preço atual é reproduzido com um WACC apenas 0,7 p.p. menor. Assim, o modelo **não identifica uma discrepância robusta** entre valor estimado e preço. A principal fragilidade conceitual é o reinvestimento terminal (D&A > CapEx), discutida na seção 6.
 
+### Testes de robustez
+
+Cada linha troca uma convenção do método, sem mexer nas premissas do caso base (R$ 14,92):
+
+| Teste | Valor por ação | Diferença | Por que importa |
+|---|---:|---:|---|
+| Fluxos no meio do ano | R$ 15,93 | +1,02 | O caixa entra ao longo do ano, e não só em 31 de dezembro. |
+| Terminal com ROIC = WACC | R$ 11,46 | −3,46 | Crescer 5% ao ano exige reinvestir. Aqui o investimento novo rende só o custo de capital, um limite conservador. |
+| Ponte completa até o acionista | R$ 14,09 | −0,83 | Desconta dividendos a pagar, benefícios pós-emprego e a parte dos minoritários. |
+| Os três ajustes juntos | R$ 11,47 | −3,44 | Combina as três mudanças. |
+
+Só o desconto no meio do ano já bastaria para levar o valor à altura da cotação. O reinvestimento terminal pesa mais e age no sentido contrário.
+
+### WACC e g diante do mercado
+
+As duas premissas mais sensíveis foram comparadas com juros de 02/12/2026 e com um CAPM de referência:
+
+- **O WACC parece baixo.** Os 15,4% ficam só 1,1 p.p. acima do Tesouro Prefixado 2035 (14,27%) e correspondem a um beta de 0,44. Com o beta setorial de 0,91 (bebidas alcoólicas em emergentes, Damodaran), o custo de capital seria de 18,9% e o valor, de R$ 11,45.
+- **O g também parece baixo.** A inflação implícita entre o título prefixado e o Tesouro IPCA+ 2035 é de 6,4% a.a. Diante dela, 5% nominais equivalem a uma queda real de 1,3% a.a.
+
+Os dois desvios agem em sentidos opostos. O caso base foi mantido como está, e o beta da própria ABEV3 ainda precisa ser estimado antes de qualquer revisão.
+
 ## 3. Metodologia
 
 ### 3.1 Por que FCFF
@@ -108,6 +132,7 @@ Todas estão implementadas em funções separadas em [dcf.py](dcf.py) e exibidas
 - **Faixa de valor ("football field").** Resume os intervalos de todas as análises num só gráfico, contra a cotação e o caso base.
 - **WACC implícito.** Obtido por bisseção: a taxa que iguala o valor justo à cotação, mantidas as premissas operacionais. É uma forma de ler o preço "ao contrário".
 - **Normalização do CapEx terminal (opcional).** Iguala CapEx à D&A apenas no fluxo que alimenta a perpetuidade.
+- **Testes de robustez.** Em [robustness.py](robustness.py): desconto no meio do período, valor terminal VT = NOPAT × (1 + g) × (1 − g/ROIC) / (WACC − g) e ponte completa até o acionista. O módulo também calcula inflação implícita, custo do capital por CAPM e o beta implícito no WACC.
 - **Diagnósticos automáticos.** Alertas para VT/EV acima de 75%, spread WACC − g abaixo de 3 p.p., D&A > CapEx na perpetuidade, g acima do crescimento explícito e FCFF terminal não positivo.
 
 ## 4. Dados e fontes
@@ -128,7 +153,22 @@ Valores em R$ milhões (exceto por ação), base **LTM encerrado no 3º trimestr
 - Ambev S.A., *Annual Report 2025 (Form 20-F)*, SEC: <https://www.sec.gov/Archives/edgar/data/1565025/000129281426000640/abevform20f_2025.htm>
 - Ambev S.A., *3Q26 Results (Form 6-K)*, SEC: <https://www.sec.gov/Archives/edgar/data/1565025/000129281426005034/abevpr3q26_6k.htm>
 
-**Proveniência:** os valores foram compilados pelo autor a partir dessas fontes e registrados em `data/inputs.json`. O programa roda off-line e **não os reconfere automaticamente**. Nenhum dado ausente foi estimado ou preenchido; itens não fornecidos (impostos do LTM, capital de giro histórico, participações de não controladores etc.) aparecem como "n/d" ou como limitação.
+- Ambev S.A., *4Q25 and FY25 Results (Form 6-K)*, reprodução no StockTitan: <https://www.stocktitan.net/sec-filings/ABEV/6-k-ambev-s-a-current-report-foreign-issuer-b6a9e582bd64.html>
+
+**Reconstrução do LTM.** Últimos doze meses = ano de 2025 + 9M26 − 9M25, em R$ milhões:
+
+| Item | 2025 | 9M26 | 9M25 | LTM |
+|---|---:|---:|---:|---:|
+| Receita líquida | 88.242,5 | 64.208,0 | 63.434,8 | 89.015,7 |
+| EBIT (lucro operacional reportado) | 23.317,6 | 16.340,7 | 16.414,4 | 23.243,9 |
+| D&A | 6.832,1 | 4.824,5 | 5.015,0 | 6.641,6 |
+| CapEx | 4.590,5 | 2.479,8 | 2.960,3 | 4.110,0 |
+| Lucro antes dos impostos | 19.421,7 | 14.519,1 | 13.489,9 | 20.450,9 |
+| Imposto de renda e CSLL | 3.433,2 | 2.792,5 | 2.031,0 | 4.194,7 |
+
+Essas parcelas estão em `data/inputs.json` (bloco `ltm_bridge`), e os testes falham se deixarem de somar o LTM usado no modelo. A diferença de 0,1 no EBIT é arredondamento. O EBIT inclui itens excepcionais, como divulgado pela companhia.
+
+**Proveniência:** os valores foram compilados a partir dessas fontes. O programa roda off-line e não as consulta sozinho. Nenhum dado ausente foi estimado: o capital de giro histórico, por exemplo, aparece como limitação.
 
 ## 5. Premissas e justificativas
 
@@ -136,31 +176,31 @@ Valores em R$ milhões (exceto por ação), base **LTM encerrado no 3º trimestr
 |---|---:|---|---|
 | Crescimento da receita | 5,0% a.a. | **Premissa de julgamento** | Crescimento nominal em R$ (inflação + volume/mix). Não é calculado a partir dos demonstrativos fornecidos. |
 | Margem EBIT | 26,1% | Derivada do LTM | 23.244,0 / 89.015,7 = 26,11%, mantida constante. |
-| Alíquota sobre o EBIT | 20,5% | **Premissa de julgamento** | Alíquota efetiva. Não calculável com os dados fornecidos (faltam IR/CS e LAIR). A nominal de IR + CSLL é 34%; JCP, incentivos e mix de países tendem a reduzi-la, mas o patamar precisa ser confirmado no 20-F. |
+| Alíquota sobre o EBIT | 20,5% | Derivada do LTM | Alíquota efetiva: 4.194,7 / 20.450,9 = 20,51%. Fica abaixo dos 34% nominais por JCP, incentivos e mix de países. Oscila (17,7% em 2025 e 19,2% nos 9M26), então mantê-la constante é uma simplificação. |
 | D&A / receita | 7,5% | Derivada do LTM | 6.641,6 / 89.015,7 = 7,46%. |
 | CapEx / receita | 4,6% | Derivada do LTM | 4.110,0 / 89.015,7 = 4,62%. |
 | ΔCG / receita incremental | 2,0% | **Premissa de julgamento** | Simplificação. O capital de giro histórico não foi fornecido. |
-| WACC | 15,4% | **Premissa de julgamento** | Nominal em R$. Os componentes (Rf, beta, prêmio de risco, Kd, estrutura) não fazem parte do projeto. |
+| WACC | 15,4% | **Premissa de julgamento** | Nominal em R$. Confrontado com juros de mercado e CAPM setorial na seção 2, sem ser substituído. |
 | Crescimento perpétuo (g) | 5,0% | **Premissa de julgamento** | Nominal em R$: inflação de longo prazo + crescimento real modesto. |
 
 ### Premissas que exigem validação antes de qualquer uso
 
-1. **WACC.** É a premissa de maior impacto: ±1 p.p. move o valor justo de R$ 13,72 a R$ 16,37. Exige decomposição por CAPM e custo da dívida.
-2. **Alíquota de 20,5%.** Confrontar com a alíquota efetiva histórica e separar benefícios recorrentes de não recorrentes.
+1. **WACC.** É a premissa de maior impacto: ±1 p.p. move o valor justo de R$ 13,72 a R$ 16,37. Falta estimar o beta da ABEV3 e a estrutura-alvo de capital.
+2. **Permanência da alíquota de 20,5%.** O nível bate com o LTM; falta separar benefícios recorrentes de não recorrentes.
 3. **D&A > CapEx.** Verificar se o CapEx do LTM é representativo (média plurianual) e se a D&A inclui amortização de direito de uso (IFRS 16). Nesse caso, o CapEx comparável deveria incluir novos arrendamentos.
 4. **Capital de giro.** Calcular o ciclo de caixa (prazos de recebimento, estoque e pagamento).
-5. **Ponte EV → Equity.** Incluir não controladores, coligadas, arrendamentos e benefícios pós-emprego e confirmar a definição de "caixa líquido".
+5. **Ponte EV → Equity.** Os testes de robustez já medem dividendos a pagar, benefícios pós-emprego e não controladores. Faltam coligadas, arrendamentos e a opção de venda de minoritários.
 6. **Coerência nominal.** Crescimento, g e WACC devem embutir a mesma inflação de longo prazo.
 
 ## 6. Limitações metodológicas
 
 - **Capital de giro simplificado.** ΔCG como percentual da receita incremental não captura prazos médios, sazonalidade ou mudanças no ciclo de caixa. Se a receita cair, o modelo libera capital de giro na mesma proporção.
 - **Índices constantes.** Margem, D&A, CapEx e crescimento são fixos por cinco anos, sem rampa de convergência para a perpetuidade.
-- **Reinvestimento terminal inconsistente no caso base.** Com D&A (7,5%) > CapEx (4,6%) e g = 5%, a perpetuidade pressupõe imobilizado líquido encolhendo indefinidamente enquanto a receita cresce. A normalização CapEx = D&A reduz o valor em cerca de R$ 1,05/ação. Uma abordagem mais rigorosa amarraria o reinvestimento a g via ROIC (g = taxa de reinvestimento × ROIC).
+- **Reinvestimento terminal inconsistente no caso base.** Com D&A (7,5%) > CapEx (4,6%) e g = 5%, a perpetuidade pressupõe imobilizado líquido encolhendo indefinidamente enquanto a receita cresce. A normalização CapEx = D&A reduz o valor em cerca de R$ 1,05/ação. A versão mais rigorosa, que amarra o reinvestimento a g pelo ROIC, está nos testes de robustez e reduz o valor em R$ 3,46/ação quando ROIC = WACC.
 - **Peso do valor terminal.** Cerca de 62% do EV vem da perpetuidade, de modo que o resultado é mais sensível a WACC e g do que às projeções explícitas.
-- **WACC exógeno e constante**, sem decomposição nem variação ao longo do tempo.
+- **WACC arbitrado e constante.** É confrontado com o mercado, mas não estimado.
 - **Multimoeda.** A operação em diversos países é tratada como receita em R$ nominal, sem câmbio ou inflação por região.
-- **Ponte EV → Equity incompleta.** Considera somente o caixa líquido.
+- **Ponte EV → Equity simplificada no caso base.** Considera somente o caixa líquido; a versão mais completa aparece nos testes de robustez.
 - **Impostos.** A alíquota é aplicada sobre o EBIT. JCP, incentivos e prejuízos fiscais não são modelados.
 - **Datas.** O LTM termina no 3T26, a cotação é de 02/12/2026, 2027 é projetado como "um ano" após o LTM (na prática, ~1,25 ano) e descontado como um ano inteiro (convenção de fim de período). O 4T26 não é modelado separadamente.
 - **Sem comparáveis.** Múltiplos de pares não fazem parte da base de dados, então o múltiplo implícito (7,1x EV/EBITDA) não é comparado a pares.
@@ -171,11 +211,15 @@ Valores em R$ milhões (exceto por ação), base **LTM encerrado no 3º trimestr
 dcf-ambev/
 ├── app.py                    interface Streamlit (sem fórmulas financeiras)
 ├── dcf.py                    motor de cálculo puro: só biblioteca padrão, sem I/O de rede
+├── robustness.py             convenções alternativas e confronto com juros de mercado
 ├── report.py                 relatório executivo gerado a partir do modelo
 ├── data/inputs.json          dados históricos, premissas, cenários e alertas
 ├── reports/relatorio_executivo.md   relatório do caso base (gerado)
 ├── tests/test_dcf.py         testes das fórmulas e invariantes
+├── tests/test_robustness.py  LTM refeito pelos releases, ROIC, meio de período, CAPM
 ├── tests/test_report.py      relatório = modelo, formatação, aviso legal
+├── tests/test_app.py         o app abre e reage às premissas
+├── tests/test_docs.py        números do README e do PORTFOLIO = modelo
 ├── PORTFOLIO.md              resumo do projeto para portfólio
 ├── iniciar.bat               atalho para Windows: instala e abre o app (duplo clique)
 ├── docs/img/                 capturas de tela da interface
@@ -227,7 +271,7 @@ uv run ruff check .                      # lint
 
 ## 9. Testes
 
-`tests/test_dcf.py` e `tests/test_report.py` (41 testes no total) cobrem:
+Os 63 testes cobrem:
 - **fórmulas elementares**: NOPAT, FCFF, ΔCG (inclusive liberação), fator de desconto, Gordon e potencial;
 - **um caso de dois anos calculado à mão**, documentado no próprio teste para ser refeito em planilha;
 - **validações**: WACC ≤ g, alíquota fora de [0, 1), índices negativos e base inválida;
@@ -237,7 +281,10 @@ uv run ruff check .                      # lint
   - a ponte EV → Equity fecha;
 - **cenários, sensibilidade (inclusive a grade genérica por qualquer par de premissas), tornado, WACC implícito e normalização do CapEx terminal**;
 - **dados da Ambev**: o JSON carrega com as premissas especificadas, e as premissas "derivadas" batem com o LTM.
-- **relatório**: todo número do texto coincide com o modelo, há o aviso de não recomendação e a formatação segue o padrão pt-BR.
+- **origem dos dados**: receita, EBIT, D&A, CapEx e alíquota do LTM são refeitos a partir dos releases;
+- **robustez**: com ROIC = WACC o crescimento não cria valor, a fórmula do ROIC coincide com Gordon quando o reinvestimento é o mesmo, e o CAPM e o beta implícito são inversos;
+- **relatório**: todo número do texto coincide com o modelo, há o aviso de não recomendação e a formatação segue o padrão pt-BR;
+- **app e documentação**: a interface abre sem erro, e os números deste README precisam bater com o modelo.
 
 ## 10. Referências metodológicas
 
@@ -251,4 +298,4 @@ Código sob [licença MIT](LICENSE). As fontes incluídas em `static/fonts/` (In
 
 ## Autor
 
-**Lucas Amorim** · [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL) · [GitHub](https://github.com/LucasAm0rim)
+**Lucas Amorim** · [GitHub](https://github.com/LucasAm0rim)
