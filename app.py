@@ -843,6 +843,34 @@ with tab_scen:
         html(heat_table("Cresc. \\ margem", data.growth_grid, data.margin_grid,
                         data.op_sensitivity, a.revenue_growth, a.ebit_margin))  # fmt: skip
 
+    title(
+        "E se as convenções fossem outras?",
+        "Mesmas premissas, com uma escolha de método trocada por vez. A última linha junta as três.",
+    )
+    rows = [
+        (
+            [
+                c.name,
+                brl(c.fair_value_per_share),
+                ("+" if c.difference > 0 else "") + num(c.difference, 2),
+                pct(c.fair_value_per_share / r.share_price - 1, signed=True),
+                c.explanation,
+            ],
+            "",
+        )
+        for c in data.robustness
+    ]
+    html(
+        html_table(
+            ["", "Valor por ação", "Vs. caso atual (R$)", "Vs. cotação", "O que muda"],
+            rows,
+            wrap_cols=(4,),
+        )
+    )
+
+    title("WACC e g diante do mercado.", "Referências de juros e de risco em 02/12/2026.")
+    md(report.market_check_text(data))
+
 # ------------------------------ Relatório -----------------------------------
 with tab_rep:
     report_md = report.build_markdown(data)
@@ -878,7 +906,7 @@ with tab_src:
         )
     )
     html(html_table(["", "Valor", "Unidade", "Origem"], rows))
-    links = " e ".join(
+    links = "; ".join(
         f'<a href="{s["url"]}" target="_blank">{escape(s["label"])}</a>' for s in META["sources"]
     )
     html(f'<div class="cap">Fontes: {links}. {escape(META["data_provenance"])}</div>')
@@ -942,12 +970,13 @@ ele é descontado pelo **WACC**. Somando o caixa líquido, chega-se ao valor do 
 - Capital de giro como percentual da receita nova, sem prazos médios.
 - Índices constantes nos cinco anos, sem transição para a perpetuidade.
 - Com D&A acima do CapEx, a perpetuidade supõe ativos encolhendo.
-- WACC fixo e sem decomposição (CAPM, custo da dívida, estrutura).
+- WACC fixo, arbitrado e só confrontado com um CAPM setorial. O beta da ABEV3 não foi estimado.
 - Operação em vários países tratada como receita em reais.
-- Da firma ao acionista, só o caixa líquido: sem minoritários, coligadas ou arrendamentos.
+- Da firma ao acionista, só o caixa líquido. O efeito de minoritários, dividendos a pagar e
+  benefícios pós-emprego aparece nos testes de robustez; coligadas e arrendamentos ficam fora.
 - Uma alíquota única sobre o EBIT, sem JCP ou incentivos.
 - O 4T26 não é modelado separadamente, e 2027 é descontado como ano cheio.
-- Os dados históricos não são reconferidos automaticamente.
+- Os testes refazem o LTM a partir dos releases, mas o programa não consulta as fontes sozinho.
 """
         )
 
@@ -958,7 +987,7 @@ ele é descontado pelo **WACC**. Somando o caixa líquido, chega-se ao valor do 
 html(
     f"""
 <div class="footer">
-Fontes: {" e ".join(f'<a href="{s["url"]}" target="_blank">{escape(s["label"])}</a>' for s in META["sources"])}.
+Fontes: {"; ".join(f'<a href="{s["url"]}" target="_blank">{escape(s["label"])}</a>' for s in META["sources"])}.
 Valores em R$ milhões, exceto por ação. O modelo roda localmente, sem conexão externa.
 Estudo acadêmico e de portfólio. Não é recomendação de investimento nem relatório de análise
 nos termos da Resolução CVM 20/2021.
