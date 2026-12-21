@@ -95,23 +95,38 @@ Linhas: crescimento anual da receita. Colunas: margem EBIT. WACC e g constantes.
 
 - **D&A maior que CapEx na perpetuidade.** D&A/receita (7,5%) supera CapEx/receita (4,6%). Mantida para sempre, essa relação implica base de ativos encolhendo enquanto a receita cresce a g, o que tende a superestimar o FCFF terminal. Considere normalizar CapEx ≥ D&A no ano terminal.
 
-## 6. Premissas que exigem validação
+## 6. Robustez
 
-- **WACC de 15,4%.** Premissa sem decomposição no projeto. Exige taxa livre de risco (NTN-B/DI longo), beta (alavancado/desalavancado), prêmio de risco de mercado e país, custo da dívida e estrutura-alvo de capital. É a premissa de maior impacto no valor.
+Cada linha troca uma convenção do modelo e mantém as premissas do caso base. A última aplica as três ao mesmo tempo.
 
-- **Alíquota de 20,5%.** Não derivável dos dados fornecidos. Deve ser confrontada com a alíquota efetiva histórica (IR/CS ÷ LAIR) no 20-F, separando benefícios recorrentes (JCP, subvenções) de não recorrentes. A alíquota nominal de IR + CSLL no Brasil é 34%.
+| Teste | O que muda | Valor por ação | Diferença para o caso base |
+| :--- | :--- | ---: | ---: |
+| Fluxos no meio do ano | O caixa entra ao longo do ano, e não só em 31 de dezembro. | R$ 15,93 | +1,02 |
+| Terminal com ROIC = WACC | Crescer exige reinvestir g / ROIC; o investimento novo rende só o custo de capital. | R$ 11,46 | −3,46 |
+| Ponte completa até o acionista | Desconta dividendos a pagar, benefícios pós-emprego e a parte dos minoritários. | R$ 14,09 | −0,83 |
+| Os três ajustes juntos | Meio de ano, reinvestimento pelo ROIC e ponte completa. | R$ 11,47 | −3,44 |
+
+### WACC e g diante dos juros de mercado
+
+O WACC de 15,4% fica 1,1 p.p. acima do juro prefixado de longo prazo (14,27%). Num CAPM com taxa livre de risco de 12,14%, ele corresponde a um beta de 0,44. Com o beta setorial de 0,91, o custo de capital seria de 18,9% e o valor, de R$ 11,45 por ação. A inflação implícita nos títulos é de 6,4% a.a.; diante dela, g de 5,0% equivale a uma queda real de 1,3% a.a. Portanto, o WACC parece baixo e o g também: os dois desvios agem em sentidos opostos sobre o valor.
+
+## 7. Premissas que exigem validação
+
+- **WACC de 15,4%.** Premissa de julgamento e a de maior impacto no valor. A seção de robustez a confronta com o juro prefixado e com um CAPM setorial. Falta estimar o beta da própria ABEV3 contra o Ibovespa e definir a estrutura-alvo de capital.
+
+- **Alíquota de 20,5%.** O valor inicial reproduz a alíquota efetiva do LTM (IR/CS ÷ LAIR = 20,5%). Ela varia: foi de 17,7% em 2025 e de 19,2% nos 9M26. Falta separar benefícios recorrentes (JCP, subvenções) de não recorrentes. A alíquota nominal de IR + CSLL no Brasil é 34%.
 
 - **D&A/receita (7,5%) vs. CapEx/receita (4,6%).** No LTM a D&A supera o CapEx. Isso pode refletir um período de investimento baixo, mas é insustentável na perpetuidade com crescimento positivo. Validar a média de CapEx de vários anos e a composição da D&A (inclui amortização de direito de uso, IFRS 16? Nesse caso, o CapEx comparável deveria incluir novos arrendamentos).
 
 - **Capital de giro (2,0% da receita incremental).** Premissa simplificadora. O capital de giro operacional histórico (contas a receber, estoques, fornecedores) não foi fornecido. Se os demonstrativos confirmarem capital de giro operacional negativo, a premissa seria conservadora.
 
-- **Ponte EV → Equity.** Somente o caixa líquido foi considerado. Participações de não controladores, investimentos em coligadas, passivos de arrendamento e benefícios pós-emprego não foram fornecidos e não foram ajustados. Confirmar a definição de caixa líquido.
+- **Ponte EV → Equity.** O caso base considera somente o caixa líquido. A seção de robustez mostra o efeito de dividendos a pagar, benefícios pós-emprego e não controladores. Coligadas, opções de venda de minoritários e arrendamentos continuam fora do cálculo.
 
 - **Crescimento de 5,0% a.a. e g de 5,0%.** Premissas nominais em R$. A Ambev opera em vários países e moedas; o modelo trata toda a receita como R$ nominal. Validar contra o histórico de crescimento e a inflação de longo prazo implícita no WACC (coerência nominal × real).
 
 - **Datas e convenção temporal.** A base é o LTM até o 3T26; a cotação é de 02/12/2026. O modelo projeta 2027 a partir do LTM (intervalo real de cerca de 1,25 ano), desconta fluxos como se ocorressem no fim de cada ano (t = 1..5) e não modela o 4T26 separadamente.
 
-## 7. Conclusão
+## 8. Conclusão
 
 **Leitura central.** Com as premissas base, o DCF estima R$ 14,92 por ação, 6,2% abaixo da cotação de referência de R$ 15,90. O EV implícito equivale a 7,1x o EBITDA LTM (EBIT + D&A) e 9,1x o EBIT LTM.
 
@@ -121,7 +136,9 @@ Linhas: crescimento anual da receita. Colunas: margem EBIT. WACC e g constantes.
 
 **Qualidade do valor terminal.** A perpetuidade responde por 62,4% do EV. Como D&A/receita (7,5%) supera CapEx/receita (4,6%), o FCFF terminal pressupõe reinvestimento abaixo da depreciação para sempre. Igualando CapEx à D&A no ano terminal, o valor passa a R$ 13,87 (−12,8% vs. cotação). Essa é a principal fragilidade conceitual do caso base.
 
-**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza supera a própria diferença calculada. O resultado deve ser lido como um intervalo condicionado às premissas, não como preço-alvo.
+**Robustez.** Nos 4 testes de robustez, o valor vai de R$ 11,46 a R$ 15,93, e 3 deles ficam abaixo da cotação. O teste com ROIC igual ao WACC é um limite conservador: uma empresa com marcas fortes pode render acima do custo de capital nos investimentos novos. Já o desconto no meio do ano é a convenção mais próxima da geração real de caixa.
+
+**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza supera a própria diferença calculada. Os testes de robustez mostram ainda que as simplificações do caso base não são neutras. O resultado deve ser lido como um intervalo condicionado às premissas, não como preço-alvo.
 
 ## Fontes
 
@@ -129,4 +146,12 @@ Linhas: crescimento anual da receita. Colunas: margem EBIT. WACC e g constantes.
 
 - Resultados do 3º trimestre de 2026 (Form 6-K): <https://www.sec.gov/Archives/edgar/data/1565025/000129281426005034/abevpr3q26_6k.htm>
 
-- Valores históricos informados pelo autor do projeto a partir das fontes acima. Não foram reconferidos automaticamente por este programa, que roda sem conexão externa.
+- Resultados do 4º trimestre e do ano de 2025 (Form 6-K, reprodução): <https://www.stocktitan.net/sec-filings/ABEV/6-k-ambev-s-a-current-report-foreign-issuer-b6a9e582bd64.html>
+
+- Tesouro Transparente, taxas de compra de 02/12/2026: <https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto>
+
+- Damodaran, Country Default Spreads and Risk Premiums (jan/2026): <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html>
+
+- Damodaran, betas setoriais de mercados emergentes (jan/2026): <https://pages.stern.nyu.edu/~adamodar/pc/datasets/betaemerg.xls>
+
+- Receita, EBIT, D&A, CapEx e alíquota do LTM são refeitos nos testes a partir dos releases (ano de 2025 + 9M26 − 9M25, em ltm_bridge). O programa roda sem conexão externa e não consulta as fontes sozinho.

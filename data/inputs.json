@@ -14,9 +14,13 @@
       {
         "label": "Resultados do 3º trimestre de 2026 (Form 6-K)",
         "url": "https://www.sec.gov/Archives/edgar/data/1565025/000129281426005034/abevpr3q26_6k.htm"
+      },
+      {
+        "label": "Resultados do 4º trimestre e do ano de 2025 (Form 6-K, reprodução)",
+        "url": "https://www.stocktitan.net/sec-filings/ABEV/6-k-ambev-s-a-current-report-foreign-issuer-b6a9e582bd64.html"
       }
     ],
-    "data_provenance": "Valores históricos informados pelo autor do projeto a partir das fontes acima. Não foram reconferidos automaticamente por este programa, que roda sem conexão externa."
+    "data_provenance": "Receita, EBIT, D&A, CapEx e alíquota do LTM são refeitos nos testes a partir dos releases (ano de 2025 + 9M26 − 9M25, em ltm_bridge). O programa roda sem conexão externa e não consulta as fontes sozinho."
   },
 
   "historical_ltm": {
@@ -33,6 +37,44 @@
     "price_date": "2026-12-02"
   },
 
+  "ltm_bridge": {
+    "description": "Reconstrução do LTM: ano de 2025 + 9M26 − 9M25. Valores reportados, em R$ milhões.",
+    "items": {
+      "revenue":           {"label": "Receita líquida", "fy2025": 88242.5, "9m26": 64208.0, "9m25": 63434.8},
+      "ebit":              {"label": "Lucro operacional (EBIT)", "fy2025": 23317.6, "9m26": 16340.7, "9m25": 16414.4},
+      "d_and_a":           {"label": "Depreciação e amortização", "fy2025": 6832.1, "9m26": 4824.5, "9m25": 5015.0},
+      "capex":             {"label": "CapEx", "fy2025": 4590.5, "9m26": 2479.8, "9m25": 2960.3},
+      "profit_before_tax": {"label": "Lucro antes dos impostos", "fy2025": 19421.7, "9m26": 14519.1, "9m25": 13489.9},
+      "income_tax":        {"label": "Imposto de renda e CSLL", "fy2025": 3433.2, "9m26": 2792.5, "9m25": 2031.0},
+      "minority_profit":   {"label": "Lucro dos não controladores", "fy2025": 485.0, "9m26": 326.0, "9m25": 302.1}
+    }
+  },
+
+  "equity_bridge": {
+    "description": "Obrigações em 30/09/2026 que o caixa líquido do caso base não desconta. Usadas só nos testes de robustez.",
+    "claims": {
+      "dividends_payable": {"value": 4119.7, "unit": "R$ mi", "label": "Dividendos e JCP a pagar"},
+      "post_employment":   {"value": 1721.5, "unit": "R$ mi", "label": "Benefícios pós-emprego, líquidos (1.745,4 − 23,9)"}
+    }
+  },
+
+  "market_check": {
+    "description": "Referências de mercado para confrontar WACC e g. Não alimentam o caso base.",
+    "reference_date": "2026-12-02",
+    "items": {
+      "nominal_yield":       {"value": 0.1427, "label": "Tesouro Prefixado com Juros Semestrais 2035", "source": "tesouro"},
+      "real_yield":          {"value": 0.0740, "label": "Tesouro IPCA+ 2035", "source": "tesouro"},
+      "sovereign_spread":    {"value": 0.0213, "label": "Spread soberano do Brasil (rating Ba1)", "source": "damodaran_erp"},
+      "equity_risk_premium": {"value": 0.0747, "label": "Prêmio de risco de ações do Brasil", "source": "damodaran_erp"},
+      "sector_beta":         {"value": 0.91, "label": "Beta médio de bebidas alcoólicas, emergentes", "source": "damodaran_beta"}
+    },
+    "sources": {
+      "tesouro": {"label": "Tesouro Transparente, taxas de compra de 02/12/2026", "url": "https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto"},
+      "damodaran_erp": {"label": "Damodaran, Country Default Spreads and Risk Premiums (jan/2026)", "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html"},
+      "damodaran_beta": {"label": "Damodaran, betas setoriais de mercados emergentes (jan/2026)", "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/betaemerg.xls"}
+    }
+  },
+
   "assumptions": {
     "revenue_growth": {
       "value": 0.05, "label": "Crescimento anual da receita", "kind": "premissa",
@@ -43,8 +85,8 @@
       "justification": "Derivada do LTM: EBIT / Receita = 23.244,0 / 89.015,7 = 26,11%. Mantida constante na projeção."
     },
     "tax_rate": {
-      "value": 0.205, "label": "Alíquota de imposto sobre o EBIT", "kind": "premissa",
-      "justification": "Premissa de alíquota efetiva. Não é calculável com os dados fornecidos (exigiria IR/CS e lucro antes dos impostos). A alíquota nominal de IR + CSLL no Brasil é 34%; a efetiva tende a ser menor por JCP, incentivos fiscais e mix de países, mas o patamar de 20,5% deve ser confirmado no 20-F."
+      "value": 0.205, "label": "Alíquota de imposto sobre o EBIT", "kind": "derivada",
+      "justification": "Alíquota efetiva do LTM: imposto de renda / lucro antes dos impostos = 4.194,7 / 20.450,9 = 20,51%. Fica abaixo dos 34% nominais de IR + CSLL por JCP, incentivos fiscais e mix de países. Oscila bastante (17,7% em 2025 e 19,2% nos 9M26), então sua permanência é uma premissa."
     },
     "da_to_revenue": {
       "value": 0.075, "label": "D&A / Receita", "kind": "derivada",
@@ -60,7 +102,7 @@
     },
     "wacc": {
       "value": 0.154, "label": "WACC (nominal, R$)", "kind": "premissa",
-      "justification": "Premissa. Não há no projeto os componentes (taxa livre de risco, beta, prêmio de risco, custo da dívida, estrutura de capital) para calculá-lo."
+      "justification": "Premissa de julgamento. O bloco market_check a confronta com o juro prefixado do Tesouro e com um CAPM de referência, sem substituí-la."
     },
     "terminal_growth": {
       "value": 0.05, "label": "Crescimento perpétuo (g)", "kind": "premissa",

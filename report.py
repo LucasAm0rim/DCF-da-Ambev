@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import dcf
+import robustness
 
 # --------------------------------------------------------------------------- #
 # Formatação pt-BR
@@ -81,14 +82,14 @@ def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
     return [
         (
             f"WACC de {pct(a.wacc)}",
-            "Premissa sem decomposição no projeto. Exige taxa livre de risco (NTN-B/DI longo), "
-            "beta (alavancado/desalavancado), prêmio de risco de mercado e país, custo da dívida "
-            "e estrutura-alvo de capital. É a premissa de maior impacto no valor.",
+            "Premissa de julgamento e a de maior impacto no valor. A seção de robustez a confronta "
+            "com o juro prefixado e com um CAPM setorial. Falta estimar o beta da própria ABEV3 "
+            "contra o Ibovespa e definir a estrutura-alvo de capital.",
         ),
         (
             f"Alíquota de {pct(a.tax_rate)}",
-            "Não derivável dos dados fornecidos. Deve ser confrontada com a alíquota efetiva "
-            "histórica (IR/CS ÷ LAIR) no 20-F, separando benefícios recorrentes (JCP, "
+            "O valor inicial reproduz a alíquota efetiva do LTM (IR/CS ÷ LAIR = 20,5%). Ela varia: "
+            "foi de 17,7% em 2025 e de 19,2% nos 9M26. Falta separar benefícios recorrentes (JCP, "
             "subvenções) de não recorrentes. A alíquota nominal de IR + CSLL no Brasil é 34%.",
         ),
         (
@@ -106,9 +107,9 @@ def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
         ),
         (
             "Ponte EV → Equity",
-            "Somente o caixa líquido foi considerado. Participações de não controladores, "
-            "investimentos em coligadas, passivos de arrendamento e benefícios pós-emprego não "
-            "foram fornecidos e não foram ajustados. Confirmar a definição de caixa líquido.",
+            "O caso base considera somente o caixa líquido. A seção de robustez mostra o efeito de "
+            "dividendos a pagar, benefícios pós-emprego e não controladores. Coligadas, opções de "
+            "venda de minoritários e arrendamentos continuam fora do cálculo.",
         ),
         (
             f"Crescimento de {pct(a.revenue_growth)} a.a. e g de {pct(a.terminal_growth)}",
@@ -147,6 +148,8 @@ class ReportData:
     margin_grid: list[float]
     op_sensitivity: list[list[float | None]]  # linhas = crescimento, colunas = margem
     tornado: list[dcf.TornadoBar]
+    robustness: list[robustness.RobustnessCase]
+    market: robustness.MarketCheck
 
     def value_range(self) -> list[tuple[str, float, float]]:
         """Faixas de valor por ação para o gráfico 'football field'."""
@@ -208,6 +211,8 @@ def compute(
             b, a, "ebit_margin", margin_grid, "revenue_growth", growth_grid, fy, n, normalize
         ),
         tornado=dcf.tornado(b, a, shocks, fy, n, normalize),
+        robustness=robustness.robustness_cases(inputs, result),
+        market=robustness.market_check(inputs, result),
     )
 
 
@@ -230,6 +235,45 @@ def scenario_assumption_rows(d: ReportData) -> list[tuple[str, list[str], bool]]
 # --------------------------------------------------------------------------- #
 # Conclusão (texto condicionado aos números, sem juízo de compra/venda)
 # --------------------------------------------------------------------------- #
+
+
+def market_check_text(d: ReportData) -> str:
+    """Leitura das premissas de WACC e g diante dos juros de mercado."""
+    k, a = d.market, d.assumptions
+    side = "acima" if k.spread_over_government >= 0 else "abaixo"
+    text = (
+        f"O WACC de {pct(a.wacc)} fica {num(abs(k.spread_over_government) * 100, 1)} p.p. {side} "
+        f"do juro prefixado de longo prazo ({pct(k.nominal_yield, 2)}). Num CAPM com taxa livre "
+        f"de risco de {pct(k.risk_free, 2)}, ele corresponde a um beta de "
+        f"{num(k.implied_beta, 2)}. Com o beta setorial de {num(k.sector_beta, 2)}, o custo de "
+        f"capital seria de {pct(k.sector_cost_of_equity)} e o valor, de {brl(k.sector_fair_value)} "
+        f"por ação. A inflação implícita nos títulos é de {pct(k.breakeven_inflation)} a.a.; "
+    )
+    if k.implied_real_growth < 0:
+        text += (
+            f"diante dela, g de {pct(a.terminal_growth)} equivale a uma queda real de "
+            f"{pct(abs(k.implied_real_growth))} a.a. Portanto, o WACC parece baixo e o g também: "
+            "os dois desvios agem em sentidos opostos sobre o valor."
+            if k.sector_cost_of_equity > a.wacc
+            else f"diante dela, g de {pct(a.terminal_growth)} equivale a uma queda real de "
+            f"{pct(abs(k.implied_real_growth))} a.a."
+        )
+    else:
+        text += (
+            f"diante dela, g de {pct(a.terminal_growth)} equivale a um crescimento real de "
+            f"{pct(k.implied_real_growth)} a.a."
+        )
+    return text
+
+
+def robustness_reading(d: ReportData) -> str:
+    """Quantos testes de robustez ficam abaixo da cotação e qual a faixa."""
+    values = [c.fair_value_per_share for c in d.robustness]
+    below = sum(v < d.base.share_price for v in values)
+    return (
+        f"Nos {len(values)} testes de robustez, o valor vai de {brl(min(values))} a "
+        f"{brl(max(values))}, e {below} deles ficam abaixo da cotação."
+    )
 
 
 def conclusion_paragraphs(d: ReportData) -> list[str]:
@@ -307,10 +351,18 @@ def conclusion_paragraphs(d: ReportData) -> list[str]:
     )
 
     out.append(
+        f"**Robustez.** {robustness_reading(d)} O teste com ROIC igual ao WACC é um limite "
+        "conservador: uma empresa com marcas fortes pode render acima do custo de capital nos "
+        "investimentos novos. Já o desconto no meio do ano é a convenção mais próxima da geração "
+        "real de caixa."
+    )
+
+    out.append(
         "**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma "
         "discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal "
         "do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza "
-        "supera a própria diferença calculada. O resultado deve ser lido como um intervalo "
+        "supera a própria diferença calculada. Os testes de robustez mostram ainda que as "
+        "simplificações do caso base não são neutras. O resultado deve ser lido como um intervalo "
         "condicionado às premissas, não como preço-alvo."
     )
     return out
@@ -321,8 +373,8 @@ def conclusion_paragraphs(d: ReportData) -> list[str]:
 # --------------------------------------------------------------------------- #
 
 
-def _table(header: list[str], rows: list[list[str]]) -> str:
-    aligns = [":---", *["---:"] * (len(header) - 1)]
+def _table(header: list[str], rows: list[list[str]], text_cols: tuple[int, ...] = (0,)) -> str:
+    aligns = [":---" if i in text_cols else "---:" for i in range(len(header))]
     lines = ["| " + " | ".join(header) + " |", "| " + " | ".join(aligns) + " |"]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return "\n".join(lines)
@@ -461,14 +513,38 @@ def build_markdown(d: ReportData) -> str:
     else:
         out.append("- Nenhum alerta disparado com as premissas atuais.")
 
-    out.append("## 6. Premissas que exigem validação")
+    out.append("## 6. Robustez")
+    out.append(
+        "Cada linha troca uma convenção do modelo e mantém as premissas do caso base. A última "
+        "aplica as três ao mesmo tempo."
+    )
+    out.append(
+        _table(
+            ["Teste", "O que muda", "Valor por ação", "Diferença para o caso base"],
+            [
+                [
+                    c.name,
+                    c.explanation,
+                    brl(c.fair_value_per_share),
+                    ("+" if c.difference > 0 else "") + num(c.difference, 2),
+                ]
+                for c in d.robustness
+            ],
+            text_cols=(0, 1),
+        )
+    )
+    out.append("### WACC e g diante dos juros de mercado")
+    out.append(market_check_text(d))
+
+    out.append("## 7. Premissas que exigem validação")
     out += [f"- **{t}.** {txt}" for t, txt in validation_items(a)]
 
-    out.append("## 7. Conclusão")
+    out.append("## 8. Conclusão")
     out += conclusion_paragraphs(d)
 
     out.append("## Fontes")
-    out += [f"- {s['label']}: <{s['url']}>" for s in m["sources"]]
+    market_sources = d.inputs.raw["market_check"]["sources"].values()
+    out += [f"- {s['label']}: <{s['url']}>" for s in [*m["sources"], *market_sources]]
     out.append(f"- {m['data_provenance']}")
     return "\n\n".join(out) + "\n"
 
