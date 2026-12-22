@@ -18,6 +18,7 @@ def test_evidence_numbers_match_the_model(name):
     e = DATA.evidence
     for case in e.cases:
         assert report.brl(case.fair_value_per_share) in text, f"{case.name} em {name}"
+    assert report.brl(e.combined.fair_value_per_share) in text
     for value in (report.pct(e.average_roic), report.mult(e.peer_median)):
         assert value in text, f"{value} não aparece em {name}"
 
@@ -31,6 +32,9 @@ def test_readme_quotes_the_simulation_and_the_beta():
         report.pct(low),
         report.pct(high),
         report.pct(e.average_capex),
+        report.pct(e.average_growth),
+        report.pct(e.lease_ratio),
+        report.pct(e.combined_wacc),
         report.mult(e.own_multiple),
         report.brl(e.simulation.percentile(0.5)),
         report.pct(e.simulation.probability_above_price, 0) + " dos casos",

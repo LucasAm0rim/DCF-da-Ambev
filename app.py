@@ -8,6 +8,8 @@ resultados. Nenhuma fórmula financeira é implementada aqui.
 
 from __future__ import annotations
 
+import itertools
+import math
 from html import escape
 
 import plotly.graph_objects as go
@@ -905,6 +907,47 @@ with tab_evid:
             ],
             wrap_cols=(4,),
         )
+    )
+
+    title("E se todas valessem juntas?")
+    for paragraph in report.combined_paragraphs(data):
+        md(paragraph)
+    step_values = [v for _, v in ev.combined_steps]
+    levels = [*itertools.accumulate([r.fair_value_per_share, *step_values]), r.share_price]
+    low, top = min(levels), max(levels)
+    floor = max(0, math.floor(low - 0.6 * (top - low) - 0.5))
+    names = [n.replace(" ", "<br>", 1) for n, _ in ev.combined_steps]
+    fig = go.Figure(
+        go.Waterfall(
+            x=["Caso<br>atual", *names, "Tudo<br>junto"],
+            y=[r.fair_value_per_share, *step_values, 0],
+            measure=["absolute", *["relative"] * len(step_values), "total"],
+            increasing={"marker": {"color": ACCENT}},
+            decreasing={"marker": {"color": GRAY_BAR}},
+            totals={"marker": {"color": INK}},
+            connector={"line": {"color": LINE, "width": 1}},
+            text=[
+                brl(r.fair_value_per_share),
+                *[("+" if v > 0 else "") + num(v, 2) for v in step_values],
+                brl(ev.combined.fair_value_per_share),
+            ],
+            textposition="outside", cliponaxis=False,
+            hovertemplate="%{x}<br>R$ %{y:.2f}<extra></extra>",
+        )
+    )  # fmt: skip
+    fig.add_hline(
+        y=r.share_price, line={"color": INK_2, "dash": "dot", "width": 1.5},
+        annotation_text=f"Cotação {brl(r.share_price)}", annotation_position="top right",
+        annotation_font={"color": INK_2, "size": 12},
+    )  # fmt: skip
+    style_fig(fig, height=340, legend=False)
+    fig.update_xaxes(tickangle=0)
+    fig.update_yaxes(range=[floor, top + 0.18 * (top - floor)], tickprefix="R$ ")
+    card_chart(
+        "combined",
+        fig,
+        "Do caso atual ao valor com as premissas medidas",
+        f"Reais por ação; o eixo começa em R$ {floor}",
     )
 
     st.write("")

@@ -28,6 +28,7 @@ def test_history_matches_the_2025_figures_used_in_the_ltm_bridge():
         "ebit": last.ebit,
         "d_and_a": last.d_and_a,
         "capex": last.capex,
+        "lease_payments": last.leases,
     }.items():
         assert value == pytest.approx(bridge[key]["fy2025"], abs=0.15)
 
@@ -83,7 +84,9 @@ def test_simulation_ranges_contain_the_base_case():
     ("name", "sign"),
     [
         ("WACC pelo beta da ABEV3", -1),
+        ("Crescimento como no histórico", 1),
         ("Terminal com o ROIC histórico", -1),
+        ("Arrendamentos como investimento", -1),
         ("CapEx na média de dez anos", -1),
         ("Giro como no histórico", 1),
         ("Múltiplo mediano dos pares", 1),
@@ -105,3 +108,31 @@ def test_implied_assumptions_reproduce_the_price():
         a = replace(INPUTS.assumptions, **{key: value})
         r = dcf.run_dcf(INPUTS.base, a, INPUTS.first_year, INPUTS.years)
         assert r.fair_value_per_share == pytest.approx(RESULT.share_price, abs=0.01)
+
+
+def test_leases_start_with_ifrs_16():
+    assert [y.year for y in EV.history if y.leases is not None] == list(range(2019, 2026))
+
+
+def test_combined_steps_add_up_to_the_combined_value():
+    total = RESULT.fair_value_per_share + sum(v for _, v in EV.combined_steps)
+    assert total == pytest.approx(EV.combined.fair_value_per_share)
+
+
+def test_combined_case_pairs_historical_investment_with_historical_growth():
+    """Investimento de dez anos com crescimento menor puxaria o valor para baixo."""
+    used = EV.combined.assumptions
+    assert used.revenue_growth == pytest.approx(EV.average_growth)
+    assert used.capex_to_revenue == pytest.approx(EV.average_capex + EV.lease_ratio)
+    assert used.wacc == pytest.approx(EV.cost_of_equity)
+    assert used.ebit_margin == INPUTS.assumptions.ebit_margin
+    # O caso reunido dispensa a normalização: já investe mais do que deprecia.
+    assert used.capex_to_revenue > used.da_to_revenue
+
+
+def test_combined_wacc_reproduces_the_price():
+    from dataclasses import replace
+
+    a = replace(EV.combined.assumptions, wacc=EV.combined_wacc)
+    r = dcf.run_dcf(INPUTS.base, a, INPUTS.first_year, INPUTS.years)
+    assert r.fair_value_per_share == pytest.approx(RESULT.share_price, abs=0.01)

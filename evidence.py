@@ -49,6 +49,7 @@ class HistoryYear:
     ebit: float
     d_and_a: float
     capex: float
+    leases: float | None  # principal pago; a IFRS 16 só vale a partir de 2019
     receivables: float
     inventories: float
     payables: float
@@ -67,6 +68,10 @@ class HistoryYear:
     @property
     def capex_to_revenue(self) -> float:
         return self.capex / self.revenue
+
+    @property
+    def leases_to_revenue(self) -> float | None:
+        return None if self.leases is None else self.leases / self.revenue
 
     @property
     def working_capital(self) -> float:
@@ -90,6 +95,7 @@ def load_history(path: Path = DATA / "historico_anual.csv") -> tuple[HistoryYear
                 ebit=float(r["ebit"]),
                 d_and_a=float(r["d_e_a"]),
                 capex=float(r["capex"]),
+                leases=float(r["arrendamentos"]) if r["arrendamentos"] else None,
                 receivables=float(r["contas_a_receber"]),
                 inventories=float(r["estoques"]),
                 payables=float(r["fornecedores"]),
@@ -322,6 +328,7 @@ class Evidence:
     peers: tuple[Peer, ...]
     peer_median: float
     own_multiple: float  # EV de mercado da Ambev / EBITDA LTM
+    average_growth: float  # crescimento composto da receita no histórico
     average_roic: float
     average_capex: float
     capex_to_da: float  # CapEx somado / D&A somada no período
@@ -330,6 +337,10 @@ class Evidence:
     implied_margin: float | None  # margem EBIT embutida no preço
     simulation: Simulation
     cases: tuple[EvidenceCase, ...]
+    lease_ratio: float  # arrendamentos pagos / receita, no LTM
+    combined: dcf.ValuationResult  # todas as evidências de fluxo de caixa juntas
+    combined_steps: tuple[tuple[str, float], ...]  # efeito em R$ de cada troca, em sequência
+    combined_wacc: float | None  # WACC que leva o caso reunido até a cotação
 
 
 def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
@@ -344,6 +355,7 @@ def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
     roic = statistics.fmean(y.roic(a.tax_rate) for y in history)
     capex = statistics.fmean(y.capex_to_revenue for y in history)
     giro = incremental_working_capital(history)
+    growth = annual_growth(history)
     median = statistics.median(p.multiple for p in peers)
     ebitda = base.ebit + base.d_and_a
 
@@ -356,16 +368,43 @@ def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
             result.normalized_terminal_capex,
         ).fair_value_per_share
 
+    # A depreciação do direito de uso volta ao fluxo na D&A, mas o pagamento do
+    # arrendamento não está no CapEx. Somá-lo ao investimento fecha a conta.
+    items = inputs.raw["ltm_bridge"]["items"]
+    leases = robustness.ltm(items["lease_payments"]) / base.revenue
+
+    # O caso reunido aplica as trocas uma após a outra. Não usa a normalização do CapEx
+    # nem o ROIC: o reinvestimento observado já supera a depreciação.
+    changes = [
+        # O investimento de dez anos sustentou o crescimento de dez anos: um não entra sem o outro.
+        ("Crescimento de dez anos", {"revenue_growth": growth}),
+        ("WACC pelo beta", {"wacc": ke}),
+        ("CapEx de dez anos", {"capex_to_revenue": capex}),
+        ("Arrendamentos", {"capex_to_revenue": capex + leases}),
+        ("Capital de giro", {"nwc_to_incremental_revenue": giro}),
+    ]
+    current, combined, steps = a, result, []
+    for name, change in changes:
+        current = replace(current, **change)
+        before = combined.fair_value_per_share
+        combined = dcf.run_dcf(base, current, inputs.first_year, inputs.years)
+        steps.append((name, combined.fair_value_per_share - before))
+
     last = result.projections[-1]
     terminal = robustness.value_driver_terminal_value(last.nopat, a.wacc, a.terminal_growth, roic)
     ev_roic = result.sum_pv_fcff + terminal * last.discount_factor
-    minority = robustness.minority_share(inputs.raw["ltm_bridge"]["items"])
+    minority = robustness.minority_share(items)
     multiples_equity = (median * ebitda + base.net_cash) * (1 - minority)
     values = [
         (
             "WACC pelo beta da ABEV3",
             f"CAPM com beta de {beta.beta:.2f}".replace(".", ",") + ", medido em 60 meses.",
             revalue(wacc=ke),
+        ),
+        (
+            "Crescimento como no histórico",
+            "Receita cresce até 2031 no ritmo composto de 2016 a 2025.",
+            revalue(revenue_growth=growth),
         ),
         (
             "Terminal com o ROIC histórico",
@@ -376,6 +415,11 @@ def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
             "CapEx na média de dez anos",
             "Troca o CapEx do LTM, menor que o de todos esses anos, pela média.",
             revalue(capex_to_revenue=capex),
+        ),
+        (
+            "Arrendamentos como investimento",
+            "Soma ao CapEx o principal pago em arrendamentos, que a D&A já devolve ao fluxo.",
+            revalue(capex_to_revenue=a.capex_to_revenue + leases),
         ),
         (
             "Giro como no histórico",
@@ -398,6 +442,7 @@ def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
         peer_median=median,
         own_multiple=(base.share_price * base.diluted_shares - base.net_cash + load_own_minority())
         / ebitda,
+        average_growth=growth,
         average_roic=roic,
         average_capex=capex,
         capex_to_da=sum(y.capex for y in history) / sum(y.d_and_a for y in history),
@@ -406,4 +451,8 @@ def collect(inputs: dcf.ModelInputs, result: dcf.ValuationResult) -> Evidence:
         implied_margin=implied_assumption(inputs, a, "ebit_margin", 0.05, 0.60),
         simulation=simulate(inputs, a, history),
         cases=tuple(EvidenceCase(n, e, v, v - reference) for n, e, v in values),
+        lease_ratio=leases,
+        combined=combined,
+        combined_steps=tuple(steps),
+        combined_wacc=dcf.breakeven_wacc(base, current, inputs.first_year, inputs.years),
     )

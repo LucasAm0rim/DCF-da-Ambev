@@ -39,6 +39,7 @@ CONCEPTS = {
         "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwill"
         "InvestmentPropertyAndOtherNoncurrentAssets"
     ),
+    "arrendamentos": "PaymentsOfLeaseLiabilitiesClassifiedAsFinancingActivities",
     "lucro_antes_ir": "ProfitLossBeforeTax",
     "lucro_liquido": "ProfitLoss",
     "contas_a_receber": "TradeAndOtherCurrentReceivables",
@@ -48,6 +49,10 @@ CONCEPTS = {
     "intangivel": "IntangibleAssetsOtherThanGoodwill",
     "agio": "Goodwill",
 }
+# A Ambev deixou de usar esse conceito no XBRL em 2024. Os dois valores vêm da
+# demonstração do fluxo de caixa no release do 4T25 (Form 6-K). Antes de 2019 não há
+# valor: a IFRS 16 ainda não valia.
+FROM_RELEASE = {"arrendamentos": {2024: 1330.7, 2025: 1152.3}}
 FIRST_YEAR, LAST_YEAR = 2016, 2025
 FIRST_MONTH, LAST_MONTH = "2021-11", "2026-11"  # 60 retornos mensais
 
@@ -76,6 +81,8 @@ def annual_values(facts: dict, concept: str) -> dict[int, float]:
 def save_history() -> None:
     facts = fetch(SEC_URL)["facts"]["ifrs-full"]
     columns = {name: annual_values(facts, concept) for name, concept in CONCEPTS.items()}
+    for name, values in FROM_RELEASE.items():
+        columns[name] |= values
     with (DATA / "historico_anual.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["ano", *CONCEPTS])

@@ -44,6 +44,13 @@ def test_spreadsheet_agrees_with_the_model():
         ("Histórico", "H17"): e.average_capex,
         ("Histórico", "N17"): e.average_roic,
     }
+    evidence_rows = [5, 6, 7, 8, 9, 10, 11, 14]
+    values = [r.fair_value_per_share, *(c.fair_value_per_share for c in e.cases)]
+    names = ["Caso base", *(c.name for c in e.cases)]
+    for row, name, value in zip(evidence_rows, names, values, strict=True):
+        assert VALUES["Evidências"][f"A{row}"].value == name
+        expected["Evidências", f"K{row}"] = value
+    expected["Evidências", "K12"] = e.combined.fair_value_per_share
     for (sheet, ref), value in expected.items():
         assert VALUES[sheet][ref].value == pytest.approx(value, rel=1e-6), f"{sheet}!{ref}"
 

@@ -60,10 +60,21 @@ Cada linha troca uma premissa por um valor medido em dados públicos:
 | Evidência | Valor por ação | Diferença | De onde vem |
 |---|---:|---:|---|
 | WACC pelo beta da ABEV3 | R$ 14,41 | −0,51 | Beta de 0,49 em 60 meses contra o Ibovespa, com erro padrão de 0,13. |
+| Crescimento como no histórico | R$ 16,37 | +1,46 | 7,6% ao ano, composto, de 2016 a 2025. |
 | Terminal com o ROIC histórico | R$ 12,22 | −2,70 | ROIC médio de 22,3%, com ágio, de 2016 a 2025. |
 | CapEx na média de dez anos | R$ 13,09 | −1,82 | 7,7% da receita, contra 4,6% no modelo. |
+| Arrendamentos como investimento | R$ 14,18 | −0,74 | Principal pago: 1,3% da receita no LTM. |
 | Giro como no histórico | R$ 15,28 | +0,36 | Crescer liberou caixa: o giro operacional é negativo. |
 | Múltiplo mediano dos pares | R$ 18,19 | +3,27 | EV/EBITDA de 9,1x em cinco fabricantes de bebidas. |
+
+**Caso reunido: R$ 13,64.** Soma as evidências de fluxo de caixa, uma após a outra: crescimento de dez anos, WACC pelo beta, CapEx de dez anos, arrendamentos e giro. Quatro escolhas pesam aqui:
+
+- **Crescimento e investimento entram juntos.** O CapEx de 7,7% da receita sustentou crescimento de 7,6% ao ano. Combinar esse CapEx com 5% de crescimento daria R$ 12,29, um valor baixo demais por construção.
+- **A margem não muda.** Os 26,1% do LTM estão perto da média de 25,5% desde 2019. A média de dez anos, de 28,5%, inclui o período anterior à alta de custos.
+- **O ROIC e os múltiplos ficam de fora.** São outros métodos, e não premissas do mesmo fluxo.
+- **O g continua em 5%.** Não há dado histórico que o meça.
+
+**Arrendamentos (IFRS 16).** A depreciação do direito de uso faz parte da D&A e volta ao fluxo. O pagamento do principal fica nas atividades de financiamento, fora do CapEx. Os passivos de arrendamento (R$ 2.975,7 milhões em 2025) já estão na dívida e, portanto, no caixa líquido. O modelo usa o principal pago, R$ 1.132,9 milhões no LTM, como estimativa do investimento de reposição. Em 2025, as adições de direito de uso foram maiores, de R$ 1.553,3 milhões, então o ajuste é conservador.
 
 A simulação sorteia 20.000 combinações de crescimento, margem, CapEx, WACC e g, em distribuições triangulares ancoradas no histórico e no mercado. A mediana é de R$ 13,03, e 90% dos casos ficam entre R$ 10,51 e R$ 15,89. Os sorteios são independentes: a correlação entre premissas, como juros e crescimento, não é modelada.
 
@@ -150,6 +161,7 @@ Valores em R$ milhões (exceto por ação), base **LTM encerrado no 3º trimestr
 | EBIT (lucro operacional reportado) | 23.317,6 | 16.340,7 | 16.414,4 | 23.243,9 |
 | D&A | 6.832,1 | 4.824,5 | 5.015,0 | 6.641,6 |
 | CapEx | 4.590,5 | 2.479,8 | 2.960,3 | 4.110,0 |
+| Arrendamentos, principal pago | 1.152,3 | 827,8 | 847,2 | 1.132,9 |
 | Lucro antes dos impostos | 19.421,7 | 14.519,1 | 13.489,9 | 20.450,9 |
 | Imposto de renda e CSLL | 3.433,2 | 2.792,5 | 2.031,0 | 4.194,7 |
 
@@ -174,9 +186,9 @@ Essas parcelas estão em `data/inputs.json` (bloco `ltm_bridge`), e os testes fa
 
 1. **WACC.** É a premissa de maior impacto: ±1 p.p. move o valor justo de R$ 13,72 a R$ 16,37. O beta da ABEV3 já foi medido, mas o erro padrão ainda permite uma faixa larga.
 2. **Permanência da alíquota de 20,5%.** O nível bate com o LTM; falta separar benefícios recorrentes de não recorrentes.
-3. **D&A > CapEx.** O CapEx do LTM não é representativo: fica abaixo de todos os anos de 2016 a 2025. Falta verificar se a D&A inclui amortização de direito de uso (IFRS 16). Nesse caso, o CapEx comparável deveria incluir novos arrendamentos.
+3. **D&A > CapEx.** O CapEx do LTM não é representativo: fica abaixo de todos os anos de 2016 a 2025. A D&A inclui a depreciação do direito de uso (IFRS 16), e o efeito dos arrendamentos está medido nas evidências.
 4. **Capital de giro.** O histórico mostra que crescer liberou caixa, e a premissa de consumo é conservadora. Falta modelar os prazos médios.
-5. **Ponte EV → Equity.** Os testes de robustez já medem dividendos a pagar, benefícios pós-emprego e não controladores. Faltam coligadas, arrendamentos e a opção de venda de minoritários.
+5. **Ponte EV → Equity.** Os testes de robustez já medem dividendos a pagar, benefícios pós-emprego e não controladores. Os arrendamentos já estão na dívida. Faltam coligadas e a opção de venda de minoritários.
 6. **Coerência nominal.** Crescimento, g e WACC devem embutir a mesma inflação de longo prazo.
 
 ## 6. Limitações metodológicas
@@ -207,6 +219,7 @@ dcf-ambev/
 ├── data/cotacoes_mensais.csv ABEV3 e Ibovespa, 61 meses
 ├── data/pares.json           pares, com fonte de cada número
 ├── reports/modelo_ambev.xlsx o mesmo modelo em Excel, com fórmulas vivas
+├── reports/resumo_ambev.pdf  resumo do estudo em duas páginas
 ├── reports/relatorio_executivo.md   relatório do caso base (gerado)
 ├── tests/test_dcf.py         testes das fórmulas e invariantes
 ├── tests/test_robustness.py  LTM refeito pelos releases, ROIC, meio de período, CAPM
@@ -214,6 +227,7 @@ dcf-ambev/
 ├── tests/test_excel.py       planilha = modelo em Python
 ├── tests/test_report.py      relatório = modelo, formatação, aviso legal
 ├── tests/test_app.py         o app abre e reage às premissas
+├── tests/test_resumo.py      PDF = modelo
 ├── tests/test_docs.py        números do README e do PORTFOLIO = modelo
 ├── PORTFOLIO.md              resumo do projeto para portfólio
 ├── iniciar.bat               atalho para Windows: instala e abre o app (duplo clique)
@@ -221,6 +235,7 @@ dcf-ambev/
 ├── docs/linkedin/            carrossel 16:9, banner do perfil e prévia do GitHub (gerados pelo modelo)
 ├── tools/coletar_dados.py    baixa o histórico e as cotações
 ├── tools/gerar_excel.py      gera a planilha
+├── tools/gerar_resumo.py     gera o resumo em PDF
 ├── tools/linkedin_assets.py  gerador das peças de divulgação
 ├── .github/workflows/ci.yml  lint, testes e reprodutibilidade do relatório a cada push
 ├── static/fonts/             fonte Inter (licença SIL OFL 1.1), servida localmente
@@ -263,6 +278,7 @@ uv run python report.py                  # regenera reports/relatorio_executivo.
 uv run python report.py --normalize-terminal-capex --out reports/relatorio_normalizado.md
 uv run python tools/coletar_dados.py     # atualiza histórico e cotações
 uv run python tools/gerar_excel.py       # regenera o Excel (recalcula com LibreOffice)
+uv run python tools/gerar_resumo.py      # regenera o PDF (usa o Chrome)
 uv run ruff check .                      # lint
 ```
 
@@ -270,7 +286,7 @@ uv run ruff check .                      # lint
 
 ## 9. Testes
 
-Os 88 testes cobrem:
+Os 96 testes cobrem:
 - **fórmulas elementares**: NOPAT, FCFF, ΔCG (inclusive liberação), fator de desconto, Gordon e potencial;
 - **um caso de dois anos calculado à mão**, documentado no próprio teste para ser refeito em planilha;
 - **validações**: WACC ≤ g, alíquota fora de [0, 1), índices negativos e base inválida;

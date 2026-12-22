@@ -44,6 +44,7 @@
       "ebit":              {"label": "Lucro operacional (EBIT)", "fy2025": 23317.6, "9m26": 16340.7, "9m25": 16414.4},
       "d_and_a":           {"label": "Depreciação e amortização", "fy2025": 6832.1, "9m26": 4824.5, "9m25": 5015.0},
       "capex":             {"label": "CapEx", "fy2025": 4590.5, "9m26": 2479.8, "9m25": 2960.3},
+      "lease_payments":    {"label": "Pagamento de arrendamentos (principal)", "fy2025": 1152.3, "9m26": 827.8, "9m25": 847.2},
       "profit_before_tax": {"label": "Lucro antes dos impostos", "fy2025": 19421.7, "9m26": 14519.1, "9m25": 13489.9},
       "income_tax":        {"label": "Imposto de renda e CSLL", "fy2025": 3433.2, "9m26": 2792.5, "9m25": 2031.0},
       "minority_profit":   {"label": "Lucro dos não controladores", "fy2025": 485.0, "9m26": 326.0, "9m25": 302.1}

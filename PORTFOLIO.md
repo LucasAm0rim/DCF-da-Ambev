@@ -72,14 +72,19 @@ A pergunta tem duas metades. A primeira (valor intrínseco) depende de premissas
 | Evidência | Valor por ação |
 |---|---:|
 | WACC pelo beta da ABEV3 (0,49) | R$ 14,41 |
+| Crescimento como no histórico (7,6% ao ano) | R$ 16,37 |
 | Terminal com o ROIC histórico (22,3%) | R$ 12,22 |
 | CapEx na média de dez anos (7,7% da receita) | R$ 13,09 |
+| Arrendamentos como investimento (1,3% da receita) | R$ 14,18 |
 | Giro como no histórico | R$ 15,28 |
 | Múltiplo mediano dos pares (9,1x) | R$ 18,19 |
+| **Evidências de caixa reunidas** | **R$ 13,64** |
 
 ## Principais aprendizados
 
 - **Doze meses podem enganar.** O CapEx do LTM, 4,6% da receita, é menor que o de qualquer ano entre 2016 e 2025. Usar a média de dez anos tira R$ 1,82 do valor por ação.
+- **Premissas andam em pares.** Usar o investimento histórico com crescimento menor que o histórico levaria o valor a R$ 12,29. Com os dois juntos, ele é de R$ 13,64.
+- **A contabilidade esconde caixa.** Os arrendamentos entram na D&A e na dívida, mas não no CapEx. Sem o ajuste, o modelo soma a depreciação e esquece o pagamento.
 - **Métodos diferentes discordam, e isso informa.** O fluxo de caixa com reinvestimento histórico aponta para baixo; os múltiplos de pares, para cima.
 
 - **O valor está nas premissas, não na fórmula.** O mesmo modelo vai de R$ 11,72 a R$ 19,43 com variações modestas de crescimento, margem, WACC e g. A competência analítica está em justificar e testar premissas, não em aplicar a equação.
@@ -96,13 +101,12 @@ A pergunta tem duas metades. A primeira (valor intrínseco) depende de premissas
 - WACC e g são premissas de julgamento. O beta medido apoia o WACC, mas com erro padrão de 0,13.
 - São só cinco pares, e dois deles são avaliados em moedas de juro bem menor.
 - A simulação sorteia as premissas de forma independente, sem correlação.
-- A ponte EV → Equity do caso base considera apenas o caixa líquido. Coligadas e arrendamentos ficam fora até dos testes de robustez.
+- A ponte EV → Equity do caso base considera apenas o caixa líquido. Coligadas ficam fora até dos testes de robustez.
 - A operação em vários países é tratada em R$ nominais, sem câmbio.
 - Os índices são constantes por cinco anos, sem convergência explícita para a perpetuidade.
 
 ## Próximos passos
 
-1. Separar os arrendamentos (IFRS 16) na D&A e no CapEx.
-2. Segmentar a receita por região (Brasil, CAC, LAS, Canadá), com premissas de câmbio.
-3. Incluir coligadas, arrendamentos e a opção de venda de minoritários na ponte EV → Equity.
-4. Modelar o capital de giro por prazos médios.
+1. Segmentar a receita por região (Brasil, CAC, LAS, Canadá), com premissas de câmbio.
+2. Incluir coligadas e a opção de venda de minoritários na ponte EV → Equity.
+3. Modelar o capital de giro por prazos médios.

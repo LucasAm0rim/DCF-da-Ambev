@@ -102,6 +102,8 @@ def build() -> Workbook:
         ("Beta da ABEV3 em 60 meses", "=Beta!G5", "0.00", "Regressão contra o Ibovespa."),
         ("Custo de capital pelo beta", "=Beta!G12", PCT, "CAPM; compare com o WACC adotado."),
         ("WACC adotado", "=Premissas!B11", PCT, "Premissa de julgamento."),
+        ("Valor com as evidências juntas", "=Evidências!K12", BRL,
+         "Crescimento, CapEx e giro de dez anos, arrendamentos e WACC pelo beta."),
         ("CapEx médio de dez anos", "=Histórico!H17", PCT, "O modelo usa o nível do LTM, bem menor."),
     ]  # fmt: skip
     for i, (label, formula, fmt, reading) in enumerate(summary, start=5):
@@ -233,10 +235,10 @@ def build() -> Workbook:
 
     # ------------------------------------------------------------- Histórico
     ws = sheet(book, "Histórico", "Dez anos de demonstrações",
-               "R$ milhões. Fonte: SEC, dados XBRL do Form 20-F da Ambev.", [10] + [14] * 13)  # fmt: skip
+               "R$ milhões. Fonte: SEC, dados XBRL do Form 20-F da Ambev.", [10] + [14] * 15)  # fmt: skip
     header(ws, 4, ["Ano", "Receita", "EBIT", "D&A", "CapEx", "Margem EBIT", "D&A / receita",
                    "CapEx / receita", "Clientes", "Estoques", "Fornecedores", "Giro operacional",
-                   "Capital investido", "ROIC"])  # fmt: skip
+                   "Capital investido", "ROIC", "Arrendamentos", "Arrend. / receita"])  # fmt: skip
     ws.row_dimensions[4].height = 28
     with (ROOT / "data" / "historico_anual.csv").open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
@@ -251,9 +253,12 @@ def build() -> Workbook:
         put(ws, f"L{i}", f"=I{i}+J{i}-K{i}", BODY, MI)
         put(ws, f"M{i}", f"=L{i}+{assets}", BODY, MI)
         put(ws, f"N{i}", f"=C{i}*(1-Premissas!$B$7)/M{i}", BODY, PCT)
+        if r["arrendamentos"]:
+            put(ws, f"O{i}", float(r["arrendamentos"]), INPUT, MI)
+            put(ws, f"P{i}", f"=O{i}/B{i}", BODY, PCT)
     last = 4 + len(rows)
     put(ws, "A17", "Média", BOLD)
-    for column in "FGHN":
+    for column in "FGHNP":
         put(ws, f"{column}17", f"=AVERAGE({column}5:{column}{last})", BOLD, PCT).border = TOP
     put(ws, "A18", "Capital investido = giro + imobilizado + intangível + ágio. "
         "O ROIC usa a alíquota da aba Premissas.", NOTE)  # fmt: skip
@@ -341,6 +346,83 @@ def build() -> Workbook:
         BOLD,
         MULT,
     )
+
+    # ------------------------------------------------------------ Evidências
+    ws = sheet(book, "Evidências", "Quanto cada evidência muda o valor por ação",
+               "Cada linha é um DCF completo numa fórmula. Mude qualquer premissa azul para testar "
+               "a sua própria combinação na última linha.",
+               [36, 12, 12, 11, 11, 11, 12, 11, 11, 13, 14, 14])  # fmt: skip
+    header(ws, 4, ["Caso", "Crescimento", "Margem EBIT", "Alíquota", "D&A / receita",
+                   "CapEx / receita", "Giro / rec. incr.", "WACC", "g", "ROIC terminal",
+                   "Valor por ação", "Diferença"])  # fmt: skip
+    ws.row_dimensions[4].height = 28
+    lease = raw["ltm_bridge"]["items"]["lease_payments"]
+    put(ws, "A16", "Arrendamentos pagos no LTM (R$ mi)")
+    put(ws, "B16", f"={lease['fy2025']}+{lease['9m26']}-{lease['9m25']}", INPUT, MI)
+    put(ws, "A17", "Arrendamentos / receita")
+    put(ws, "B17", "=B16/Premissas!B18", BODY, PCT)
+    put(ws, "A18", "Giro / receita incremental, 2016 a 2025")
+    put(ws, "B18", f"=(Histórico!L{last}-Histórico!L5)/(Histórico!B{last}-Histórico!B5)", BODY, PCT)
+    put(ws, "A20", "Parcela dos minoritários no lucro (LTM)")
+    m, p, t = (
+        raw["ltm_bridge"]["items"][k]
+        for k in ("minority_profit", "profit_before_tax", "income_tax")
+    )
+    ltm = [f"({v['fy2025']}+{v['9m26']}-{v['9m25']})" for v in (m, p, t)]
+    put(ws, "B20", f"={ltm[0]}/({ltm[1]}-{ltm[2]})", BODY, PCT)
+    put(ws, "A22", "ROIC terminal vazio: perpetuidade de Gordon sobre o último fluxo. Preenchido: o "
+        "reinvestimento terminal é g / ROIC.", NOTE)  # fmt: skip
+    put(ws, "A19", "Crescimento composto da receita, 2016 a 2025")
+    put(ws, "B19", f"=(Histórico!B{last}/Histórico!B5)^(1/{len(rows) - 1})-1", BODY, PCT)
+    capex10 = "=Histórico!H17"
+    cases = [
+        ("Caso base", {}),
+        ("WACC pelo beta da ABEV3", {"H": "=Beta!G12"}),
+        ("Crescimento como no histórico", {"B": "=B19"}),
+        ("Terminal com o ROIC histórico", {"J": "=Histórico!N17"}),
+        ("CapEx na média de dez anos", {"F": capex10}),
+        ("Arrendamentos como investimento", {"F": "=Premissas!B9+B17"}),
+        ("Giro como no histórico", {"G": "=B18"}),
+        ("Tudo junto", {"B": "=B19", "H": "=Beta!G12", "F": capex10 + "+B17", "G": "=B18"}),
+    ]
+    links = dict(zip("BCDEFGHI", range(5, 13), strict=True))
+    for i, (name, changes) in enumerate([*cases, ("Seu caso (edite)", None)], start=5):
+        strong = i in (5, 12)
+        put(ws, f"A{i}", name, BOLD if strong else BODY)
+        for column, row in links.items():
+            if changes is None:
+                source = list(inputs.assumptions.__dict__)
+                value = {k: getattr(inputs.assumptions, k) for k in source}[order[row - 5]]
+                put(ws, f"{column}{i}", value, INPUT, PCT).fill = PatternFill(
+                    "solid", fgColor="FFFFE5"
+                )
+            else:
+                changed = column in changes
+                cell = put(
+                    ws, f"{column}{i}", changes.get(column, f"=Premissas!$B${row}"), LINK, PCT
+                )
+                if changed:
+                    cell.fill = PatternFill("solid", fgColor=SOFT)
+        if changes and "J" in changes:
+            put(ws, f"J{i}", changes["J"], LINK, PCT).fill = PatternFill("solid", fgColor=SOFT)
+        if changes is None:
+            put(ws, f"J{i}", None, INPUT, PCT).fill = PatternFill("solid", fgColor="FFFFE5")
+        q = f"((1+B{i})/(1+H{i}))"
+        nopat = f"C{i}*(1-D{i})"
+        fcff = f"({nopat}+E{i}-F{i}-G{i}*B{i}/(1+B{i}))"
+        terminal = f"IF(J{i}>0,{nopat}*(1-I{i}/J{i}),{fcff})*(1+I{i})/(H{i}-I{i})"
+        ev = f"Premissas!$B$18*({fcff}*({q}+{q}^2+{q}^3+{q}^4+{q}^5)+{terminal}*{q}^5)"
+        put(ws, f"K{i}", f"=({ev}+Premissas!$B$22)/Premissas!$B$23", BOLD if strong else BODY, BRL)
+        put(ws, f"L{i}", f"=K{i}-$K$5", BODY, "+0.00;-0.00;-")
+    put(ws, "A14", "Múltiplo mediano dos pares")
+    put(
+        ws,
+        "K14",
+        "=(Pares!H12*(Premissas!B19+Premissas!B20)+Premissas!B22)*(1-B20)/Premissas!B23",
+        BODY,
+        BRL,
+    )
+    put(ws, "L14", "=K14-$K$5", BODY, "+0.00;-0.00;-")
 
     for ws in book:
         ws.freeze_panes = "B5"

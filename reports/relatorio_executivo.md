@@ -117,14 +117,24 @@ Cada linha troca uma premissa por um valor medido em dados públicos e mantém o
 | Evidência | O que muda | Valor por ação | Diferença para o caso base |
 | :--- | :--- | ---: | ---: |
 | WACC pelo beta da ABEV3 | CAPM com beta de 0,49, medido em 60 meses. | R$ 14,41 | −0,51 |
+| Crescimento como no histórico | Receita cresce até 2031 no ritmo composto de 2016 a 2025. | R$ 16,37 | +1,46 |
 | Terminal com o ROIC histórico | Reinveste g / ROIC, com o ROIC médio de 2016 a 2025. | R$ 12,22 | −2,70 |
 | CapEx na média de dez anos | Troca o CapEx do LTM, menor que o de todos esses anos, pela média. | R$ 13,09 | −1,82 |
+| Arrendamentos como investimento | Soma ao CapEx o principal pago em arrendamentos, que a D&A já devolve ao fluxo. | R$ 14,18 | −0,74 |
 | Giro como no histórico | Crescer liberou caixa, porque fornecedores financiam a operação. | R$ 15,28 | +0,36 |
 | Múltiplo mediano dos pares | EV/EBITDA mediano de cinco fabricantes de bebidas, descontados os minoritários. | R$ 18,19 | +3,27 |
+
+**Tudo junto: R$ 13,64.** Crescimento, CapEx e giro como nos últimos dez anos, mais os arrendamentos e o custo de capital pelo beta. O valor fica 14,2% abaixo da cotação. Em sequência: crescimento de dez anos, +R$ 1,46; WACC pelo beta, −R$ 0,57; CapEx de dez anos, −R$ 1,95; arrendamentos, −R$ 0,79; capital de giro, +R$ 0,57.
+
+**Por que o crescimento entra.** O investimento histórico sustentou receita crescendo 7,6% ao ano. Usar um sem o outro distorceria o resultado. A margem não muda: a atual está perto da média desde 2019.
+
+**O que o preço pede nesse caso.** Um WACC de 14,2%. Ele ainda cabe no intervalo do beta, mas equivale ao que paga o Tesouro Prefixado 2035 (14,27%): quase nenhum prêmio pelo risco de ter a ação. A alternativa é esperar margem maior ou investimento menor que o histórico.
 
 **Custo de capital.** Em 60 meses, o beta da ABEV3 contra o Ibovespa foi de 0,49, com erro padrão de 0,13 e intervalo de 95% de 0,24 a 0,74. O CAPM leva a 15,8%, com faixa de 13,9% a 17,7%. O WACC de 15,4% está dentro dela.
 
 **Reinvestimento.** De 2016 a 2025, o CapEx foi em média de 7,7% da receita e somou 94% da D&A. O modelo usa 4,6%, abaixo de todos os anos do período. É a premissa mais otimista.
+
+**Arrendamentos.** A D&A inclui a depreciação dos bens arrendados e volta ao fluxo, mas o pagamento dos arrendamentos, 1,3% da receita, não aparece no CapEx. A dívida já inclui esse passivo; o ajuste necessário é no investimento.
 
 **Capital de giro.** O giro operacional é negativo: em 2025, equivalia a −7,8% da receita. No período, cada R$ 100 de receita nova liberaram R$ 11 de caixa, enquanto o modelo supõe consumo de 2,0%.
 
@@ -152,7 +162,7 @@ Faixas usadas na simulação (distribuição triangular):
 
 - **Alíquota de 20,5%.** O valor inicial reproduz a alíquota efetiva do LTM (IR/CS ÷ LAIR = 20,5%). Ela varia: foi de 17,7% em 2025 e de 19,2% nos 9M26. Falta separar benefícios recorrentes (JCP, subvenções) de não recorrentes. A alíquota nominal de IR + CSLL no Brasil é 34%.
 
-- **D&A/receita (7,5%) vs. CapEx/receita (4,6%).** No LTM a D&A supera o CapEx. Em dez anos, os dois quase empatam (ver evidências), então a folga atual não deve ser permanente. Falta separar a amortização de direito de uso (IFRS 16) dentro da D&A.
+- **D&A/receita (7,5%) vs. CapEx/receita (4,6%).** No LTM a D&A supera o CapEx. Em dez anos, os dois quase empatam (ver evidências), então a folga atual não deve ser permanente. Parte dela é a depreciação do direito de uso (IFRS 16), sem o arrendamento do outro lado; as evidências medem esse efeito.
 
 - **Capital de giro (2,0% da receita incremental).** Premissa conservadora. O histórico mostra giro operacional negativo: os fornecedores financiam a operação, e crescer liberou caixa. O efeito está na seção de evidências.
 
@@ -174,9 +184,9 @@ Faixas usadas na simulação (distribuição triangular):
 
 **Robustez.** Nos 4 testes de robustez, o valor vai de R$ 11,46 a R$ 15,93, e 3 deles ficam abaixo da cotação. O teste com ROIC igual ao WACC é um limite conservador: uma empresa com marcas fortes pode render acima do custo de capital nos investimentos novos. Já o desconto no meio do ano é a convenção mais próxima da geração real de caixa.
 
-**Evidências.** Dos 5 testes com dados externos, 3 reduzem o valor. O de maior efeito negativo é "Terminal com o ROIC histórico" (R$ 12,22); o de maior efeito positivo, "Múltiplo mediano dos pares" (R$ 18,19). O fluxo de caixa com reinvestimento histórico aponta para menos que o caso base, e os múltiplos de pares, para mais.
+**Evidências.** Dos 7 testes com dados externos, 4 reduzem o valor. O de maior efeito negativo é "Terminal com o ROIC histórico" (R$ 12,22); o de maior efeito positivo, "Múltiplo mediano dos pares" (R$ 18,19). Reunindo as evidências de fluxo de caixa, o valor é de R$ 13,64.
 
-**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza supera a própria diferença calculada. Os testes de robustez mostram ainda que as simplificações do caso base não são neutras. O resultado deve ser lido como um intervalo condicionado às premissas, não como preço-alvo.
+**Conclusão.** O caso base, sozinho, não separa valor de preço: a diferença de −6,2% cabe na incerteza do WACC e do g. As premissas medidas são mais informativas: com elas, o fluxo de caixa vale R$ 13,64, abaixo da cotação. Os múltiplos de pares dizem o contrário, o que impede uma leitura única. O resultado é um intervalo condicionado às premissas, não um preço-alvo.
 
 ## Fontes
 

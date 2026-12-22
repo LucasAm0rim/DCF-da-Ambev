@@ -96,8 +96,8 @@ def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
         (
             f"D&A/receita ({pct(a.da_to_revenue)}) vs. CapEx/receita ({pct(a.capex_to_revenue)})",
             "No LTM a D&A supera o CapEx. Em dez anos, os dois quase empatam (ver evidências), "
-            "então a folga atual não deve ser permanente. Falta separar a amortização de direito "
-            "de uso (IFRS 16) dentro da D&A.",
+            "então a folga atual não deve ser permanente. Parte dela é a depreciação do direito de "
+            "uso (IFRS 16), sem o arrendamento do outro lado; as evidências medem esse efeito.",
         ),
         (
             f"Capital de giro ({pct(a.nwc_to_incremental_revenue)} da receita incremental)",
@@ -289,6 +289,9 @@ def evidence_paragraphs(d: ReportData) -> list[str]:
         f"{pct(e.average_capex)} da receita e somou {pct(e.capex_to_da, 0)} da D&A. O modelo usa "
         f"{pct(a.capex_to_revenue)}"
         + (", abaixo de todos os anos do período. É a premissa mais otimista." if lowest else "."),
+        f"**Arrendamentos.** A D&A inclui a depreciação dos bens arrendados e volta ao fluxo, mas "
+        f"o pagamento dos arrendamentos, {pct(e.lease_ratio)} da receita, não aparece no CapEx. A "
+        "dívida já inclui esse passivo; o ajuste necessário é no investimento.",
         f"**Capital de giro.** O giro operacional é negativo: em {last}, equivalia a "
         f"{pct(giro)} da receita. No período, cada "
         f"R$ 100 de receita nova liberaram R$ {num(-e.working_capital_ratio * 100, 0)} de caixa, "
@@ -314,6 +317,41 @@ def evidence_paragraphs(d: ReportData) -> list[str]:
         "cima. As faixas são escolhas: o resultado mede a incerteza do modelo, não a chance de "
         "ganhar com a ação."
     )
+    return out
+
+
+def combined_paragraphs(d: ReportData) -> list[str]:
+    """O valor com todas as evidências de fluxo de caixa ao mesmo tempo."""
+    c, e = d.evidence.combined, d.evidence
+    steps = "; ".join(
+        f"{name.lower().replace('wacc', 'WACC').replace('capex', 'CapEx')}, "
+        f"{'+' if v > 0 else '−'}R$ {num(abs(v), 2)}"
+        for name, v in e.combined_steps
+    )
+    out = [
+        f"**Tudo junto: {brl(c.fair_value_per_share)}.** Crescimento, CapEx e giro como nos "
+        "últimos dez anos, mais os arrendamentos e o custo de capital pelo beta. O valor fica "
+        f"{pct(abs(c.upside))} {'abaixo' if c.upside < 0 else 'acima'} da cotação. "
+        f"Em sequência: {steps}.",
+        f"**Por que o crescimento entra.** O investimento histórico sustentou receita crescendo "
+        f"{pct(e.average_growth)} ao ano. Usar um sem o outro distorceria o resultado. A margem "
+        "não muda: a atual está perto da média desde 2019.",
+    ]
+    if e.combined_wacc is not None:
+        bond = d.inputs.raw["market_check"]["items"]["nominal_yield"]["value"]
+        low, high = e.cost_of_equity_interval
+        text = f"**O que o preço pede nesse caso.** Um WACC de {pct(e.combined_wacc)}. "
+        if low <= e.combined_wacc <= high:
+            text += "Ele ainda cabe no intervalo do beta"
+        else:
+            text += "Ele fica fora do intervalo do beta"
+        if abs(e.combined_wacc - bond) < 0.005:
+            text += (
+                f", mas equivale ao que paga o Tesouro Prefixado 2035 ({pct(bond, 2)}): quase "
+                "nenhum prêmio pelo risco de ter a ação"
+            )
+        text += ". A alternativa é esperar margem maior ou investimento menor que o histórico."
+        out.append(text)
     return out
 
 
@@ -423,17 +461,22 @@ def conclusion_paragraphs(d: ReportData) -> list[str]:
         f"**Evidências.** Dos {len(d.evidence.cases)} testes com dados externos, {len(below)} "
         f'reduzem o valor. O de maior efeito negativo é "{worst.name}" '
         f'({brl(worst.fair_value_per_share)}); o de maior efeito positivo, "{best.name}" '
-        f"({brl(best.fair_value_per_share)}). O fluxo de caixa com reinvestimento histórico aponta "
-        "para menos que o caso base, e os múltiplos de pares, para mais."
+        f"({brl(best.fair_value_per_share)}). Reunindo as evidências de "
+        f"fluxo de caixa, o valor é de {brl(d.evidence.combined.fair_value_per_share)}."
     )
 
+    c = d.evidence.combined
+    side = "abaixo" if c.upside < 0 else "acima"
+    if (c.upside < 0) != (d.evidence.peer_median < d.evidence.own_multiple):
+        peers_txt = "Os múltiplos de pares dizem o contrário, o que impede uma leitura única."
+    else:
+        peers_txt = "Os múltiplos de pares apontam para o mesmo lado."
     out.append(
-        "**Conclusão.** Com os dados e premissas disponíveis, o modelo não aponta uma "
-        "discrepância robusta entre o valor intrínseco estimado e o preço de mercado: o sinal "
-        "do potencial depende de premissas (WACC, g e reinvestimento terminal) cuja incerteza "
-        "supera a própria diferença calculada. Os testes de robustez mostram ainda que as "
-        "simplificações do caso base não são neutras. O resultado deve ser lido como um intervalo "
-        "condicionado às premissas, não como preço-alvo."
+        f"**Conclusão.** O caso base, sozinho, não separa valor de preço: a diferença de "
+        f"{pct(r.upside, signed=True)} cabe na incerteza do WACC e do g. As premissas medidas são "
+        f"mais informativas: com elas, o fluxo de caixa vale {brl(c.fair_value_per_share)}, "
+        f"{side} da cotação. {peers_txt} O resultado é um intervalo condicionado às premissas, "
+        "não um preço-alvo."
     )
     return out
 
@@ -626,6 +669,7 @@ def build_markdown(d: ReportData) -> str:
             text_cols=(0, 1),
         )
     )
+    out += combined_paragraphs(d)
     out += evidence_paragraphs(d)
     out.append("Faixas usadas na simulação (distribuição triangular):")
     out.append(_table(["Premissa", "Mínimo", "Mais provável", "Máximo"], simulation_rows(d)))
