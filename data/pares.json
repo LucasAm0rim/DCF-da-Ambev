@@ -1,0 +1,38 @@
+{
+  "description": "Múltiplos de pares: valor da firma em 02/12/2026 sobre EBITDA de 2025. Valores em milhões da moeda de cada empresa; preço por ação ou unidade.",
+  "price_date": "2026-12-02",
+  "price_source": "Yahoo Finance, fechamento de 02/12/2026 na bolsa principal de cada papel",
+  "ambev_minority": {"value": 860.7, "label": "Não controladores da Ambev em 31/12/2025, R$ mi", "source": "SEC, API XBRL, Form 20-F 2025"},
+  "peers": [
+    {
+      "name": "AB InBev", "country": "Bélgica", "currency": "US$", "symbol": "BUD",
+      "price": 78.94, "shares": 2016.8, "net_debt": 61375.0, "minority": 10449.0, "ebitda": 21057.0,
+      "note": "EBITDA = lucro operacional 15.405 + D&A 5.652. Dívida líquida = empréstimos 73.013 − caixa 11.638. Ações diluídas = lucro 6.837 ÷ LPA diluído 3,39. Controladora da Ambev.",
+      "source": "SEC, API XBRL, Form 20-F 2025", "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001668717.json"
+    },
+    {
+      "name": "Heineken", "country": "Holanda", "currency": "€", "symbol": "HEIA.AS",
+      "price": 86.60, "shares": 550.5, "net_debt": 14479.0, "minority": 2636.0, "ebitda": 6560.0,
+      "note": "EBITDA (beia) e dívida líquida divulgados. Ações = 277,97 mi da Heineken Holding ÷ participação de 50,494%.",
+      "source": "Heineken, resultados e relatório anual da Holding de 2025", "url": "https://www.theheinekencompany.com/investors/key-figures"
+    },
+    {
+      "name": "Molson Coors", "country": "Estados Unidos", "currency": "US$", "symbol": "TAP",
+      "price": 38.93, "shares": 186.8, "net_debt": 5403.0, "minority": 196.8, "ebitda": 2294.0,
+      "note": "EBITDA = prejuízo operacional −2.336,9 + baixa de ágio 3.645,7 + baixa de intangíveis 273,9 + D&A 711,3. Dívida 2.434,1 + 3.865,4 − caixa 896,5. Ações diluídas do 3T26.",
+      "source": "SEC, API XBRL, Form 10-K 2025", "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000024545.json"
+    },
+    {
+      "name": "CCU", "country": "Chile", "currency": "CLP", "symbol": "CCU.SN",
+      "price": 5030.0, "shares": 369.503, "net_debt": 762365.0, "minority": 144531.0, "ebitda": 376208.0,
+      "note": "EBITDA, dívida financeira líquida e minoritários divulgados.",
+      "source": "CCU, release do 4T25", "url": "https://ccuinvestor.com/wp-content/uploads/2026/02/Press-Release-4Q25-VF_2.pdf"
+    },
+    {
+      "name": "Coca-Cola FEMSA", "country": "México", "currency": "MXN", "symbol": "KOFUBL.MX",
+      "price": 226.68, "shares": 2100.832, "net_debt": 52846.0, "minority": 7827.0, "ebitda": 59110.0,
+      "note": "EBITDA ajustado e dívida líquida com hedge divulgados. Unidades = 16.806,7 mi de ações ÷ 8.",
+      "source": "Coca-Cola FEMSA, release do 4T25", "url": "https://investors.coca-colafemsa.com/assets/files/reportes_trimestrales_en/2025/coca-cola-femsa-results-4q25.pdf"
+    }
+  ]
+}

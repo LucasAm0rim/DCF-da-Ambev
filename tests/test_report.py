@@ -1,5 +1,7 @@
 """O relatório executivo deve refletir exatamente o modelo."""
 
+import re
+
 import dcf
 import report
 
@@ -18,7 +20,7 @@ def test_report_numbers_come_from_model():
     assert report.mi(data.base.enterprise_value) in md
     for s in data.scenarios.values():
         assert report.brl(s.fair_value_per_share) in md
-    assert "nan" not in md.lower()
+    assert not re.search(r"\bnan\b", md.lower())
 
 
 def test_report_is_not_a_recommendation():

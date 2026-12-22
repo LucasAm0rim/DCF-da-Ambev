@@ -524,8 +524,16 @@ with st.container(key="card_range"):
 # Abas
 # --------------------------------------------------------------------------- #
 
-tab_over, tab_proj, tab_scen, tab_rep, tab_src, tab_met = st.tabs(
-    ["Visão geral", "Projeções", "Cenários", "Relatório", "Premissas e fontes", "Metodologia"]
+tab_over, tab_proj, tab_scen, tab_evid, tab_rep, tab_src, tab_met = st.tabs(
+    [
+        "Visão geral",
+        "Projeções",
+        "Cenários",
+        "Evidências",
+        "Relatório",
+        "Premissas e fontes",
+        "Metodologia",
+    ]
 )
 
 # ------------------------------ Visão geral ---------------------------------
@@ -871,6 +879,142 @@ with tab_scen:
     title("WACC e g diante do mercado.", "Referências de juros e de risco em 02/12/2026.")
     md(report.market_check_text(data))
 
+# ----------------------------- Evidências ------------------------------------
+with tab_evid:
+    ev = data.evidence
+    title(
+        "As premissas resistem aos dados?",
+        "Dez anos de demonstrações, 60 meses de bolsa e cinco pares. Cada linha troca uma "
+        "premissa pelo valor medido e mantém o resto.",
+    )
+    html(
+        html_table(
+            ["", "Valor por ação", "Vs. caso atual (R$)", "Vs. cotação", "O que muda"],
+            [
+                (
+                    [
+                        c.name,
+                        brl(c.fair_value_per_share),
+                        ("+" if c.difference > 0 else "") + num(c.difference, 2),
+                        pct(c.fair_value_per_share / r.share_price - 1, signed=True),
+                        c.explanation,
+                    ],
+                    "",
+                )
+                for c in ev.cases
+            ],
+            wrap_cols=(4,),
+        )
+    )
+
+    st.write("")
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        yrs = [str(y.year) for y in ev.history]
+        fig = go.Figure()
+        fig.add_bar(
+            x=yrs, y=[y.capex_to_revenue * 100 for y in ev.history], name="CapEx",
+            marker={"color": ACCENT_TINT, "cornerradius": 5},
+            hovertemplate="%{x}<br>CapEx %{y:.1f}% da receita<extra></extra>",
+        )  # fmt: skip
+        fig.add_scatter(
+            x=yrs, y=[y.da_to_revenue * 100 for y in ev.history], name="D&A", mode="lines",
+            line={"color": INK, "width": 2},
+            hovertemplate="%{x}<br>D&A %{y:.1f}% da receita<extra></extra>",
+        )  # fmt: skip
+        fig.add_scatter(
+            x=yrs, y=[a.capex_to_revenue * 100] * len(yrs), mode="lines",
+            name=f"CapEx no modelo ({pct(a.capex_to_revenue)})",
+            line={"color": ACCENT, "width": 2, "dash": "dot"}, hoverinfo="skip",
+        )  # fmt: skip
+        style_fig(fig, height=340)
+        fig.update_yaxes(ticksuffix="%", rangemode="tozero")
+        card_chart("capex", fig, "Quanto a Ambev reinveste", "% da receita, 2016 a 2025")
+    with c2:
+        b = ev.beta
+        xs = [v * 100 for v in b.index_returns]
+        ys = [v * 100 for v in b.stock_returns]
+        mean_x, mean_y = sum(xs) / len(xs), sum(ys) / len(ys)
+        ends = [min(xs), max(xs)]
+        fig = go.Figure()
+        fig.add_scatter(
+            x=xs, y=ys, mode="markers", name="Meses",
+            marker={"color": ACCENT_SOFT, "size": 8, "line": {"color": CARD, "width": 1}},
+            hovertemplate="Ibovespa %{x:.1f}%<br>ABEV3 %{y:.1f}%<extra></extra>",
+        )  # fmt: skip
+        fig.add_scatter(
+            x=ends, y=[mean_y + b.beta * (x - mean_x) for x in ends], mode="lines",
+            name=f"Beta {num(b.beta, 2)}", line={"color": INK, "width": 2}, hoverinfo="skip",
+        )  # fmt: skip
+        style_fig(fig, height=340)
+        fig.update_xaxes(ticksuffix="%", title={"text": "Ibovespa no mês", "font": {"size": 12}})
+        fig.update_yaxes(ticksuffix="%", title={"text": "ABEV3 no mês", "font": {"size": 12}})
+        card_chart(
+            "beta",
+            fig,
+            "Quanto a ação segue a bolsa",
+            f"{b.observations} retornos mensais, R² de {num(b.r_squared, 2)}",
+        )
+
+    st.write("")
+    c3, c4 = st.columns(2, gap="medium")
+    with c3:
+        sim = ev.simulation
+        fig = go.Figure(
+            go.Histogram(
+                x=sim.values, nbinsx=60, histnorm="percent", marker={"color": ACCENT_TINT},
+                hovertemplate="R$ %{x}<br>%{y:.1f}% dos sorteios<extra></extra>",
+            )
+        )  # fmt: skip
+        for value, text, color, anchor in (
+            (r.share_price, "Cotação", INK, "left"),
+            (sim.percentile(0.5), "Mediana", ACCENT, "right"),
+        ):
+            fig.add_vline(x=value, line={"color": color, "width": 2})
+            fig.add_annotation(
+                x=value, y=1, yref="paper", yanchor="bottom", xanchor=anchor, showarrow=False,
+                text=f"{text} {brl(value)}", font={"size": 12, "color": color},
+            )  # fmt: skip
+        style_fig(fig, height=340, legend=False)
+        fig.update_layout(margin={"l": 4, "r": 8, "t": 28, "b": 4}, bargap=0.05)
+        fig.update_xaxes(tickprefix="R$ ", tickformat=",.0f")
+        fig.update_yaxes(ticksuffix="%")
+        card_chart(
+            "sim",
+            fig,
+            "Vinte mil combinações de premissas",
+            f"{pct(sim.probability_above_price, 0)} ficam acima da cotação",
+        )
+    with c4:
+        ranked = sorted(
+            [(p.name, p.multiple, ACCENT_SOFT) for p in ev.peers]
+            + [("Ambev", ev.own_multiple, ACCENT)],
+            key=lambda t: t[1],
+        )
+        fig = go.Figure(
+            go.Bar(
+                y=[n for n, _, _ in ranked], x=[m for _, m, _ in ranked], orientation="h",
+                marker={"color": [c for _, _, c in ranked], "cornerradius": 5},
+                text=[report.mult(m) for _, m, _ in ranked], textposition="outside",
+                cliponaxis=False, hovertemplate="%{y}: %{x:.1f}x<extra></extra>",
+            )
+        )  # fmt: skip
+        fig.add_vline(x=ev.peer_median, line={"color": INK, "dash": "dot", "width": 1.5})
+        style_fig(fig, height=340, legend=False)
+        fig.update_xaxes(showticklabels=False, range=[0, max(m for _, m, _ in ranked) * 1.15])
+        fig.update_yaxes(tickformat=None, tickfont={"color": INK, "size": 13},
+                         gridcolor="rgba(0,0,0,0)")  # fmt: skip
+        card_chart(
+            "peers",
+            fig,
+            "Quanto o mercado paga pelo EBITDA",
+            f"EV/EBITDA de 2025; mediana dos pares em {report.mult(ev.peer_median)}",
+        )
+
+    title("Como ler.")
+    for paragraph in report.evidence_paragraphs(data):
+        md(paragraph)
+
 # ------------------------------ Relatório -----------------------------------
 with tab_rep:
     report_md = report.build_markdown(data)
@@ -969,8 +1113,8 @@ ele é descontado pelo **WACC**. Somando o caixa líquido, chega-se ao valor do 
 
 - Capital de giro como percentual da receita nova, sem prazos médios.
 - Índices constantes nos cinco anos, sem transição para a perpetuidade.
-- Com D&A acima do CapEx, a perpetuidade supõe ativos encolhendo.
-- WACC fixo, arbitrado e só confrontado com um CAPM setorial. O beta da ABEV3 não foi estimado.
+- Com D&A acima do CapEx, a perpetuidade supõe ativos encolhendo. Em dez anos, isso não ocorreu.
+- WACC fixo e arbitrado, confrontado com um CAPM setorial e com o beta medido da ABEV3.
 - Operação em vários países tratada como receita em reais.
 - Da firma ao acionista, só o caixa líquido. O efeito de minoritários, dividendos a pagar e
   benefícios pós-emprego aparece nos testes de robustez; coligadas e arrendamentos ficam fora.

@@ -98,7 +98,7 @@
     },
     "nwc_to_incremental_revenue": {
       "value": 0.02, "label": "Investimento em capital de giro / receita incremental", "kind": "premissa",
-      "justification": "Premissa simplificadora. O capital de giro operacional histórico não foi fornecido. Fabricantes de bebidas com poder de negociação costumam financiar parte do giro com fornecedores; o perfil da Ambev deve ser confirmado nos demonstrativos."
+      "justification": "Premissa simplificadora. É conservadora: de 2016 a 2025 o giro operacional da Ambev foi negativo e crescer liberou caixa (data/historico_anual.csv)."
     },
     "wacc": {
       "value": 0.154, "label": "WACC (nominal, R$)", "kind": "premissa",

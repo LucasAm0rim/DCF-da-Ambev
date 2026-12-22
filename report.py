@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import dcf
+import evidence
 import robustness
 
 # --------------------------------------------------------------------------- #
@@ -83,8 +84,8 @@ def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
         (
             f"WACC de {pct(a.wacc)}",
             "Premissa de julgamento e a de maior impacto no valor. A seção de robustez a confronta "
-            "com o juro prefixado e com um CAPM setorial. Falta estimar o beta da própria ABEV3 "
-            "contra o Ibovespa e definir a estrutura-alvo de capital.",
+            "com o juro prefixado e com um CAPM setorial, e a de evidências, com o beta da própria "
+            "ABEV3. O erro padrão do beta ainda permite uma faixa larga de custo de capital.",
         ),
         (
             f"Alíquota de {pct(a.tax_rate)}",
@@ -94,16 +95,14 @@ def validation_items(a: dcf.Assumptions) -> list[tuple[str, str]]:
         ),
         (
             f"D&A/receita ({pct(a.da_to_revenue)}) vs. CapEx/receita ({pct(a.capex_to_revenue)})",
-            "No LTM a D&A supera o CapEx. Isso pode refletir um período de investimento baixo, "
-            "mas é insustentável na perpetuidade com crescimento positivo. Validar a média de "
-            "CapEx de vários anos e a composição da D&A (inclui amortização de direito de uso, "
-            "IFRS 16? Nesse caso, o CapEx comparável deveria incluir novos arrendamentos).",
+            "No LTM a D&A supera o CapEx. Em dez anos, os dois quase empatam (ver evidências), "
+            "então a folga atual não deve ser permanente. Falta separar a amortização de direito "
+            "de uso (IFRS 16) dentro da D&A.",
         ),
         (
             f"Capital de giro ({pct(a.nwc_to_incremental_revenue)} da receita incremental)",
-            "Premissa simplificadora. O capital de giro operacional histórico (contas a "
-            "receber, estoques, fornecedores) não foi fornecido. Se os demonstrativos "
-            "confirmarem capital de giro operacional negativo, a premissa seria conservadora.",
+            "Premissa conservadora. O histórico mostra giro operacional negativo: os fornecedores "
+            "financiam a operação, e crescer liberou caixa. O efeito está na seção de evidências.",
         ),
         (
             "Ponte EV → Equity",
@@ -150,6 +149,7 @@ class ReportData:
     tornado: list[dcf.TornadoBar]
     robustness: list[robustness.RobustnessCase]
     market: robustness.MarketCheck
+    evidence: evidence.Evidence
 
     def value_range(self) -> list[tuple[str, float, float]]:
         """Faixas de valor por ação para o gráfico 'football field'."""
@@ -213,6 +213,7 @@ def compute(
         tornado=dcf.tornado(b, a, shocks, fy, n, normalize),
         robustness=robustness.robustness_cases(inputs, result),
         market=robustness.market_check(inputs, result),
+        evidence=evidence.collect(inputs, result),
     )
 
 
@@ -252,8 +253,9 @@ def market_check_text(d: ReportData) -> str:
     if k.implied_real_growth < 0:
         text += (
             f"diante dela, g de {pct(a.terminal_growth)} equivale a uma queda real de "
-            f"{pct(abs(k.implied_real_growth))} a.a. Portanto, o WACC parece baixo e o g também: "
-            "os dois desvios agem em sentidos opostos sobre o valor."
+            f"{pct(abs(k.implied_real_growth))} a.a. Pela régua do setor, WACC e g parecem baixos, "
+            "e os dois desvios agem em sentidos opostos. O beta da própria ABEV3, na seção de "
+            "evidências, fica bem mais perto do WACC adotado."
             if k.sector_cost_of_equity > a.wacc
             else f"diante dela, g de {pct(a.terminal_growth)} equivale a uma queda real de "
             f"{pct(abs(k.implied_real_growth))} a.a."
@@ -264,6 +266,63 @@ def market_check_text(d: ReportData) -> str:
             f"{pct(k.implied_real_growth)} a.a."
         )
     return text
+
+
+def evidence_paragraphs(d: ReportData) -> list[str]:
+    """O que o histórico, a bolsa e os pares dizem sobre as premissas."""
+    e, a = d.evidence, d.assumptions
+    first, last = e.history[0].year, e.history[-1].year
+    low, high = e.beta.interval
+    ke_low, ke_high = e.cost_of_equity_interval
+    inside = ke_low <= a.wacc <= ke_high
+    capex = [y.capex_to_revenue for y in e.history]
+    lowest = a.capex_to_revenue < min(capex)
+    giro = e.history[-1].working_capital / e.history[-1].revenue
+    sim = e.simulation
+    out = [
+        f"**Custo de capital.** Em {e.beta.observations} meses, o beta da ABEV3 contra o Ibovespa "
+        f"foi de {num(e.beta.beta, 2)}, com erro padrão de {num(e.beta.standard_error, 2)} e "
+        f"intervalo de 95% de {num(low, 2)} a {num(high, 2)}. O CAPM leva a "
+        f"{pct(e.cost_of_equity)}, com faixa de {pct(ke_low)} a {pct(ke_high)}. O WACC de "
+        f"{pct(a.wacc)} está {'dentro' if inside else 'fora'} dela.",
+        f"**Reinvestimento.** De {first} a {last}, o CapEx foi em média de "
+        f"{pct(e.average_capex)} da receita e somou {pct(e.capex_to_da, 0)} da D&A. O modelo usa "
+        f"{pct(a.capex_to_revenue)}"
+        + (", abaixo de todos os anos do período. É a premissa mais otimista." if lowest else "."),
+        f"**Capital de giro.** O giro operacional é negativo: em {last}, equivalia a "
+        f"{pct(giro)} da receita. No período, cada "
+        f"R$ 100 de receita nova liberaram R$ {num(-e.working_capital_ratio * 100, 0)} de caixa, "
+        f"enquanto o modelo supõe consumo de {pct(a.nwc_to_incremental_revenue)}.",
+        f"**Rentabilidade.** O ROIC médio, com ágio, foi de {pct(e.average_roic)}, acima do WACC. "
+        "Por isso o teste com ROIC igual ao WACC é um piso. O terminal com o ROIC histórico é mais "
+        "realista, desde que o investimento novo renda como o antigo.",
+        f"**Pares.** Cinco fabricantes de bebidas negociam a uma mediana de "
+        f"{mult(e.peer_median)} o EBITDA; a Ambev, a {mult(e.own_multiple)}. A comparação é "
+        "imperfeita: AB InBev e Heineken descontam seus fluxos em moedas de juro bem menor.",
+    ]
+    if e.implied_growth is not None and e.implied_margin is not None:
+        out.append(
+            f"**O que o preço exige.** Com o resto fixo, a cotação pede receita crescendo "
+            f"{pct(e.implied_growth)} ao ano ou margem EBIT de {pct(e.implied_margin)}."
+        )
+    out.append(
+        f"**Simulação.** Em {num(len(sim.values), 0)} sorteios das cinco premissas principais, a "
+        f"mediana foi de {brl(sim.percentile(0.5))}, com 90% dos casos entre "
+        f"{brl(sim.percentile(0.05))} e {brl(sim.percentile(0.95))}. O valor superou a cotação em "
+        f"{pct(sim.probability_above_price, 0)} deles. A mediana fica abaixo do caso base porque o "
+        "CapEx só pode subir a partir do nível atual, e o custo de capital tem mais espaço para "
+        "cima. As faixas são escolhas: o resultado mede a incerteza do modelo, não a chance de "
+        "ganhar com a ação."
+    )
+    return out
+
+
+def simulation_rows(d: ReportData) -> list[list[str]]:
+    """Mínimo, moda e máximo de cada premissa sorteada."""
+    return [
+        [ASSUMPTION_LABELS[k], pct(lo), pct(mode), pct(hi)]
+        for k, (lo, mode, hi) in d.evidence.simulation.ranges.items()
+    ]
 
 
 def robustness_reading(d: ReportData) -> str:
@@ -355,6 +414,17 @@ def conclusion_paragraphs(d: ReportData) -> list[str]:
         "conservador: uma empresa com marcas fortes pode render acima do custo de capital nos "
         "investimentos novos. Já o desconto no meio do ano é a convenção mais próxima da geração "
         "real de caixa."
+    )
+
+    below = [c for c in d.evidence.cases if c.difference < 0]
+    worst = min(d.evidence.cases, key=lambda c: c.fair_value_per_share)
+    best = max(d.evidence.cases, key=lambda c: c.fair_value_per_share)
+    out.append(
+        f"**Evidências.** Dos {len(d.evidence.cases)} testes com dados externos, {len(below)} "
+        f'reduzem o valor. O de maior efeito negativo é "{worst.name}" '
+        f'({brl(worst.fair_value_per_share)}); o de maior efeito positivo, "{best.name}" '
+        f"({brl(best.fair_value_per_share)}). O fluxo de caixa com reinvestimento histórico aponta "
+        "para menos que o caso base, e os múltiplos de pares, para mais."
     )
 
     out.append(
@@ -536,15 +606,45 @@ def build_markdown(d: ReportData) -> str:
     out.append("### WACC e g diante dos juros de mercado")
     out.append(market_check_text(d))
 
-    out.append("## 7. Premissas que exigem validação")
+    out.append("## 7. Evidências")
+    out.append(
+        "Cada linha troca uma premissa por um valor medido em dados públicos e mantém o resto do "
+        "modelo. O caso base não muda."
+    )
+    out.append(
+        _table(
+            ["Evidência", "O que muda", "Valor por ação", "Diferença para o caso base"],
+            [
+                [
+                    c.name,
+                    c.explanation,
+                    brl(c.fair_value_per_share),
+                    ("+" if c.difference > 0 else "") + num(c.difference, 2),
+                ]
+                for c in d.evidence.cases
+            ],
+            text_cols=(0, 1),
+        )
+    )
+    out += evidence_paragraphs(d)
+    out.append("Faixas usadas na simulação (distribuição triangular):")
+    out.append(_table(["Premissa", "Mínimo", "Mais provável", "Máximo"], simulation_rows(d)))
+
+    out.append("## 8. Premissas que exigem validação")
     out += [f"- **{t}.** {txt}" for t, txt in validation_items(a)]
 
-    out.append("## 8. Conclusão")
+    out.append("## 9. Conclusão")
     out += conclusion_paragraphs(d)
 
     out.append("## Fontes")
     market_sources = d.inputs.raw["market_check"]["sources"].values()
     out += [f"- {s['label']}: <{s['url']}>" for s in [*m["sources"], *market_sources]]
+    out.append(
+        "- SEC, API XBRL (Form 20-F, 2016 a 2025): "
+        "<https://data.sec.gov/api/xbrl/companyfacts/CIK0001565025.json>"
+    )
+    out.append("- Yahoo Finance: fechamentos mensais ajustados de ABEV3 e Ibovespa.")
+    out += [f"- {p.name}: {p.source}, <{p.url}>" for p in d.evidence.peers]
     out.append(f"- {m['data_provenance']}")
     return "\n\n".join(out) + "\n"
 
